@@ -1,0 +1,50 @@
+THE BOOKKEEPING TRACKER — the three prompts, exactly as used in the episode.
+Paste them into your AI assistant in order. Prompt 1 produces the first (broken) build.
+Prompt 2 and Prompt 3 are the corrections that turn it into the finished tool.
+
+================================ PROMPT 1 ================================
+Build me a bookkeeping tracker as ONE html file I can open in a browser with the internet
+off. I will paste in the CSV exports my bank lets me download: my business checking, my
+business savings and my business credit card (each has Date, Description, Amount).
+
+Sort every transaction into a category, build a monthly profit and loss (sales, each
+expense category, profit), and tell me how much to set aside for tax at 25% of profit.
+Nothing uploads anywhere; the page must work offline.
+
+================================ PROMPT 2 ================================
+Your report found $12,000 of sales I never made. Corrections, and they are rules, not
+suggestions:
+
+- Each account declares what it is: a bank account, or a credit card. Many card exports
+  list a purchase as a POSITIVE number, so for a card, flip the signs before adding
+  anything up. Money leaving the business is always negative.
+- Money moving between my own accounts (checking to savings, checking paying the card)
+  is NOT income and NOT an expense.
+- Money I put into the business from my personal account (an owner deposit) and money I
+  pay myself (an owner draw) are not sales and not expenses. Keep them outside the profit.
+- Categories come from a rules box I can edit, one line each: keyword => Category.
+
+================================ PROMPT 3 ================================
+Now make it impossible for this page to lie to me:
+
+- A transfer is proven by MATCHING, never by the words in the description: the same
+  amount leaving one of my accounts and arriving in a different one within a window of
+  days I can set (default 3). The pair is a transfer, or a card payment if a card is
+  involved, and it must cancel to $0.00. Customers whose payments say "TRANSFER" are
+  still customers.
+- Categories come only from my rules. When two keywords both appear in a description,
+  the longer keyword wins. A rule naming a category that doesn't exist is refused out
+  loud, with its line number.
+- A row no rule matches is NEVER guessed. It goes on a "Needs a decision" list, stays
+  out of the profit, and the page shows NOT FINAL until I decide. Give me a one-click way
+  to turn my decision into a rule.
+- Any row you cannot read (a date or an amount that isn't one, a PENDING charge) is
+  REFUSED out loud with the account, the line number and the reason.
+- Meals count at a percentage I can set (default 50%) for the tax set-aside. The
+  set-aside percentage is a setting too (default 25%).
+- All money is whole cents with one written rounding rule and one formatter.
+- Audit every run, before anything renders: every row lands in exactly one place; every
+  matched pair cancels to zero; all rows added together equal profit + owner deposits −
+  owner draws + undecided rows, to the cent; every month column adds up to its total. If
+  one check fails, print DO NOT TRUST THESE BOOKS with the reason.
+- Show every row and where it went, and let me download that as a CSV.

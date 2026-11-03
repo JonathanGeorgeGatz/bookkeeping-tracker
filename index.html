@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Bookkeeping Tracker</title>
+<style>
+:root{--bg:#FAF8F2;--panel:#FFFFFF;--ink:#1F2328;--dim:#5F6670;--line:#E3DFD3;--acc:#5B3FA8;--acc2:#66751F;--warn:#B3362B;--ok:#2F7D4F;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:26px 18px 60px}
+h1{font-size:28px;margin:0 0 4px}h1 small{display:block;font-size:15px;font-weight:400;color:var(--dim);margin-top:4px}
+.privacy{display:inline-block;margin:10px 0 18px;padding:4px 10px;border-radius:999px;background:#5B3FA814;color:var(--acc);font-size:13px}
+h2{font-size:16px;margin:22px 0 10px}
+.accts{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.box,.sec{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.box label{display:block;font-size:12.5px;color:var(--dim);margin:6px 0 3px}
+input[type=text],input[type=number],select,textarea{width:100%;font:13.5px var(--mono);border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:#FFFEFB;color:var(--ink)}
+textarea{min-height:120px;resize:vertical}
+#rules{min-height:170px}
+.chk{display:flex;gap:6px;align-items:center;font-size:13px;margin-top:6px}.chk input{width:auto}
+.set{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:14px;align-items:start}
+.set .box>label:first-child{margin-top:0}
+.hint{font-size:12.5px;color:var(--dim);margin-top:6px}
+.row{display:flex;gap:10px;align-items:center;margin:18px 0}
+button{font:600 14.5px system-ui,sans-serif;border:0;border-radius:9px;padding:10px 16px;cursor:pointer;background:var(--acc);color:#fff}
+button.sec2{background:#fff;color:var(--acc);border:1px solid var(--acc)}
+button.small{padding:5px 10px;font-size:12.5px}
+#error{color:var(--warn);font-weight:600}
+.hide{display:none!important}
+#banner{background:var(--warn);color:#fff;font-weight:800;padding:12px 16px;border-radius:10px;margin-bottom:12px}
+#status{font-weight:800;padding:10px 14px;border-radius:10px;margin-bottom:12px}
+#status.final{background:#2F7D4F14;color:var(--ok);border:1px solid #2F7D4F55}
+#status.open{background:#B3362B10;color:var(--warn);border:1px solid #B3362B55}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.tile .k{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--dim)}
+.tile .v{font:700 24px var(--mono);margin-top:2px}.tile .s{font-size:12.5px;color:var(--dim)}
+.sec{margin-bottom:14px}.sec h3{font-size:15px;margin:0 0 10px}.sec h3 .note{font-weight:400;color:var(--dim);font-size:13px;margin-left:6px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim);text-align:left;padding:5px 8px;border-bottom:2px solid var(--line)}
+td{padding:6px 8px;border-top:1px solid #EEEBE1;font-variant-numeric:tabular-nums}
+td.n,th.n{text-align:right;font-family:var(--mono)}
+tr.inc td{font-weight:700;color:var(--acc2)}tr.tot td{font-weight:800;border-top:2px solid var(--ink)}
+tr.sub td{color:var(--dim);font-size:13px}
+.neg{color:var(--warn)}
+#warnings li,#refused li,#ruleprob li,#accterr li{margin:4px 0}
+#warnings{color:var(--warn);font-weight:600}
+#recon{font:13.5px/1.8 var(--mono)}#recon .ok{color:var(--ok);font-weight:700}#recon .bad{color:var(--warn);font-weight:700}
+.tag{display:inline-block;font-size:11.5px;padding:1px 7px;border-radius:999px;background:#EEEBE1;color:var(--dim)}
+.tag.need{background:#B3362B18;color:var(--warn);font-weight:700}.tag.pair{background:#5B3FA818;color:var(--acc)}.tag.own{background:#66751F1F;color:var(--acc2)}
+#ledgerWrap{max-height:420px;overflow:auto}
+footer{margin-top:30px;font-size:12.5px;color:var(--dim)}
+@media (max-width:900px){.accts,.set,.tiles{grid-template-columns:1fr}}
+</style></head><body><div class="wrap">
+<h1>The Bookkeeping Tracker<small>Drop in your bank and card exports. Get categorized books, a profit &amp; loss, and a tax set-aside — with every row accounted for.</small></h1>
+<div class="privacy">Everything runs in this file, in your browser. Nothing is uploaded anywhere.</div>
+
+<h2>1 · Your accounts (the CSV each bank lets you download)</h2>
+<div class="accts" id="accts"></div>
+
+<h2>2 · Your rules and settings</h2>
+<div class="set">
+  <div class="box"><label for="rules">Rules — one per line: <b>keyword =&gt; Category</b>. The longest keyword found in a description wins.</label>
+    <textarea id="rules" spellcheck="false"></textarea>
+    <div class="hint" id="catlist"></div></div>
+  <div class="box"><label for="pairDays">Match transfers within (days)</label><input id="pairDays" type="number" min="0" max="30" value="3">
+    <div class="hint">Money leaving one of your accounts and arriving in another, same amount, this many days apart or less, is a transfer — not income, not an expense.</div></div>
+  <div class="box"><label for="mealsPct">Meals count at (%)</label><input id="mealsPct" type="number" min="0" max="100" value="50">
+    <div class="hint">Business meals are generally deductible at 50%. Change it if your accountant says otherwise.</div></div>
+  <div class="box"><label for="setAside">Set aside for tax (%)</label><input id="setAside" type="number" min="0" max="100" value="25">
+    <div class="hint">Your number, not ours. Ask your accountant what percentage fits you.</div></div>
+</div>
+<div class="row">
+  <button id="run">Do the books</button>
+  <button id="loadSample" class="sec2">Load the sample business</button>
+  <span id="error" class="hide"></span><span id="sampleNote" class="hint hide">Sample loaded: Highrung Window Cleaning (fictional) — checking, savings and Visa exports for July–September 2026.</span>
+</div>
+
+<div id="results" class="hide">
+  <div id="banner" class="hide"></div>
+  <div id="status"></div>
+  <ul id="warnings" class="hide"></ul>
+  <div class="tiles">
+    <div class="tile"><div class="k">Sales</div><div class="v" id="t_sales"></div><div class="s" id="t_sales_s"></div></div>
+    <div class="tile"><div class="k">Business expenses</div><div class="v" id="t_exp"></div><div class="s" id="t_exp_s"></div></div>
+    <div class="tile"><div class="k">Profit</div><div class="v" id="t_profit"></div><div class="s" id="t_profit_s"></div></div>
+    <div class="tile"><div class="k">Set aside for tax</div><div class="v" id="t_aside"></div><div class="s" id="t_aside_s"></div></div>
+  </div>
+  <div class="sec" id="needsSec"><h3>Needs a decision <span class="note">rows no rule matches — they stay out of the profit until you say what they are</span></h3>
+    <table id="needs"><thead><tr><th>Date</th><th>Account</th><th>Description</th><th class="n">Amount</th><th>It was…</th><th></th></tr></thead><tbody></tbody></table>
+    <div id="needsNone" class="hint">Nothing waiting. Every row has a home.</div></div>
+  <div class="sec"><h3>Profit &amp; loss <span class="note" id="pnlNote"></span></h3>
+    <table id="pnl"><thead></thead><tbody></tbody></table></div>
+  <div class="sec"><h3>Not profit, not expenses <span class="note">your own money moving around</span></h3><div id="notprofit"></div></div>
+  <div class="sec" id="probSec"><h3>Rows and rules it refused <span class="note">out loud, with the reason</span></h3>
+    <ul id="refused"></ul><ul id="ruleprob"></ul><ul id="accterr"></ul><div id="probNone" class="hint">Nothing refused.</div></div>
+  <div class="sec"><h3>Proof <span class="note">every run re-adds the books before showing them</span></h3><div id="recon"></div></div>
+  <div class="sec"><h3>Every row, and where it went <span class="note" id="ledgerNote"></span> <button id="dl" class="small sec2">Download the categorized CSV</button></h3>
+    <div id="ledgerWrap"><table id="ledger"><thead><tr><th>Date</th><th>Account</th><th>Description</th><th class="n">Amount</th><th>Category</th></tr></thead><tbody></tbody></table></div></div>
+</div>
+<footer>Not tax advice. This page sorts your own bank records by your own rules and shows its arithmetic; your accountant decides what is deductible. Sample business is fictional.</footer>
+</div>
+<script>
+/* The Bookkeeping Tracker — final engine. Implements SPEC.md exactly. No network, no clock.
+   (c) sample build for the Build It With AI giveaway. Fictional data only. */
+(function (root) {
+  "use strict";
+
+  // ---------- CSV (RFC-4180-ish) ----------
+  function parseCsv(text) {
+    const rows = []; let row = [], field = "", inQ = false, i = 0, line = 1, rowLine = 1;
+    const push = () => { row.push(field); field = ""; };
+    const endRow = () => { if (row.length > 1 || row[0].trim() !== "") rows.push({ cells: row.map(f => f.trim()), line: rowLine }); row = []; };
+    text = String(text).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+    while (i < text.length) {
+      const c = text[i];
+      if (inQ) {
+        if (c === '"') { if (text[i + 1] === '"') { field += '"'; i += 2; continue; } inQ = false; i++; continue; }
+        if (c === "\n") line++;
+        field += c; i++; continue;
+      }
+      if (c === '"' && field.trim() === "") { inQ = true; field = ""; i++; continue; }
+      if (c === ",") { push(); i++; continue; }
+      if (c === "\n") { push(); endRow(); i++; line++; rowLine = line; continue; }
+      field += c; i++;
+    }
+    push(); endRow();
+    return rows;
+  }
+
+  // ---------- money / dates ----------
+  function parseCents(s) {
+    let t = String(s).replace(/[$\s,]/g, "");
+    let neg = false;
+    const p = /^\((.*)\)$/.exec(t);
+    if (p) { t = p[1]; neg = true; }
+    if (!/^[+-]?\d+(\.\d{1,2})?$/.test(t)) return null;
+    if (t[0] === "-") { neg = !neg; t = t.slice(1); } else if (t[0] === "+") t = t.slice(1);
+    const [d, f = ""] = t.split(".");
+    const c = parseInt(d, 10) * 100 + (f ? parseInt(f.padEnd(2, "0"), 10) : 0);
+    return neg ? -c : c;
+  }
+  function fmt(c) {
+    const neg = c < 0; const u = Math.abs(c);
+    const d = Math.floor(u / 100).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    return (neg ? "-$" : "$") + d + "." + String(u % 100).padStart(2, "0");
+  }
+  function parseDate(s) {
+    s = String(s).trim();
+    let y, m, d, mm;
+    if ((mm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s))) { y = +mm[1]; m = +mm[2]; d = +mm[3]; }
+    else if ((mm = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s))) { m = +mm[1]; d = +mm[2]; y = +mm[3]; }
+    else return null;
+    if (y < 1900 || y > 2999) return null;
+    const t = Date.UTC(y, m - 1, d);
+    const o = new Date(t);
+    if (o.getUTCFullYear() !== y || o.getUTCMonth() !== m - 1 || o.getUTCDate() !== d) return null;
+    return t;
+  }
+  const iso = t => new Date(t).toISOString().slice(0, 10);
+  const DAY = 86400000;
+  const halfUp = (num, den) => num >= 0 ? Math.floor((num + den / 2) / den) : -Math.floor((-num + den / 2) / den);
+
+  const INCOME = "Sales";
+  const EXPENSES = ["Advertising", "Car and truck", "Contract labor", "Insurance", "Meals", "Office expense", "Rent",
+    "Repairs and maintenance", "Supplies", "Software and subscriptions", "Travel", "Utilities", "Bank fees", "Other expenses"];
+  const OWNER = ["Owner deposit", "Owner draw"];
+  const CATEGORIES = [INCOME, ...EXPENSES, ...OWNER];
+
+  function parseRules(text) {
+    const rules = [], problems = [];
+    String(text || "").replace(/\r\n?/g, "\n").split("\n").forEach((raw, k) => {
+      const line = raw.trim();
+      if (!line || line.startsWith("#")) return;
+      const at = line.indexOf("=>");
+      if (at < 0) { problems.push({ line: k + 1, text: line, reason: 'no "=>" in the line' }); return; }
+      const kw = line.slice(0, at).trim(), cat = line.slice(at + 2).trim();
+      if (!kw) { problems.push({ line: k + 1, text: line, reason: "empty keyword" }); return; }
+      const canon = CATEGORIES.find(c => c.toLowerCase() === cat.toLowerCase());
+      if (!canon) { problems.push({ line: k + 1, text: line, reason: 'unknown category "' + cat + '"' }); return; }
+      rules.push({ kw: kw.toUpperCase(), cat: canon, order: rules.length });
+    });
+    return { rules, problems };
+  }
+  function matchRule(rules, desc) {
+    const D = String(desc).toUpperCase();
+    let best = null;
+    for (const r of rules) if (D.includes(r.kw) && (!best || r.kw.length > best.kw.length)) best = r;
+    return best;
+  }
+
+  function build(accounts, opts) {
+    opts = opts || {};
+    const intOr = (v, d, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi ? v : d;
+    const pairDays = intOr(opts.pairDays, 3, 0, 365);
+    const mealsPct = intOr(opts.mealsPct, 50, 0, 100);
+    const setAsidePct = intOr(opts.setAsidePct, 25, 0, 100);
+    const { rules, problems: ruleProblems } = parseRules(opts.rules);
+
+    const refused = [], accountErrors = [], rows = [];
+    let rowsIn = 0, nAccounts = 0;
+    (accounts || []).forEach((a, ai) => {
+      if (!a || !String(a.text || "").trim()) return;
+      nAccounts++;
+      const parsed = parseCsv(a.text);
+      const hdr = parsed.shift();
+      const col = {}; (hdr ? hdr.cells : []).forEach((h, k) => { const n = h.toLowerCase(); if (!(n in col)) col[n] = k; });
+      const miss = ["date", "description", "amount"].find(n => !(n in col));
+      if (miss) { accountErrors.push({ account: a.name, error: "missing column: " + miss }); return; }
+      const flip = a.kind === "card" && a.purchasesPositive === true;
+      for (const r of parsed) {
+        rowsIn++;
+        const ds = r.cells[col.date] || "", as = r.cells[col.amount] || "";
+        const t = parseDate(ds), c = parseCents(as);
+        const reasons = [];
+        if (t === null) reasons.push('date unreadable: "' + ds + '"');
+        if (c === null) reasons.push('amount unreadable: "' + as + '"');
+        if (reasons.length) { refused.push({ account: a.name, row: r.line, reason: reasons.join("; ") }); continue; }
+        rows.push({ ai, account: a.name, kind: a.kind === "card" ? "card" : "bank", row: r.line, t, date: iso(t),
+          description: r.cells[col.description] || "", amountC: flip ? -c : c, cls: "", category: "", pairId: 0 });
+      }
+    });
+    rows.sort((x, y) => x.t - y.t || x.ai - y.ai || x.row - y.row);
+    rows.forEach((r, k) => r.pos = k);
+
+    // ---------- pairing ----------
+    let pairs = 0;
+    for (const n of rows) {
+      if (n.pairId || n.amountC >= 0) continue;
+      let best = null, bestGap = 0;
+      for (const p of rows) {
+        if (p.pairId || p === n || p.ai === n.ai || p.amountC !== -n.amountC) continue;
+        const gap = Math.abs(p.t - n.t) / DAY;
+        if (gap > pairDays) continue;
+        if (!best || gap < bestGap || (gap === bestGap && p.pos < best.pos)) { best = p; bestGap = gap; }
+      }
+      if (best) {
+        pairs++;
+        const cls = (n.kind === "card" || best.kind === "card") ? "Card payment" : "Transfer";
+        for (const x of [n, best]) { x.pairId = pairs; x.cls = cls; x.category = cls; }
+      }
+    }
+    // ---------- rules ----------
+    for (const r of rows) {
+      if (r.pairId) continue;
+      const m = matchRule(rules, r.description);
+      if (!m) { r.cls = "Needs a decision"; r.category = "Needs a decision"; continue; }
+      r.category = m.cat;
+      r.cls = OWNER.includes(m.cat) ? "Owner" : "P&L";
+    }
+
+    // ---------- P&L ----------
+    const months = [...new Set(rows.map(r => r.date.slice(0, 7)))].sort();
+    const mi = new Map(months.map((m, k) => [m, k]));
+    const pnlMap = new Map();
+    const line = cat => { if (!pnlMap.has(cat)) pnlMap.set(cat, { category: cat, byMonth: months.map(() => 0), totalC: 0 }); return pnlMap.get(cat); };
+    line(INCOME);
+    for (const r of rows) {
+      if (r.cls !== "P&L") continue;
+      const L = line(r.category);
+      const v = r.category === INCOME ? r.amountC : -r.amountC;
+      L.byMonth[mi.get(r.date.slice(0, 7))] += v; L.totalC += v;
+    }
+    const pnl = [pnlMap.get(INCOME), ...EXPENSES.filter(c => pnlMap.has(c)).map(c => pnlMap.get(c))];
+    const incomeC = pnlMap.get(INCOME).totalC;
+    const expensesC = pnl.slice(1).reduce((s, L) => s + L.totalC, 0);
+    const profitC = incomeC - expensesC;
+    const mealsC = pnlMap.has("Meals") ? pnlMap.get("Meals").totalC : 0;
+    const mealsDeductibleC = halfUp(mealsC * mealsPct, 100);
+    const deductibleProfitC = profitC + mealsC - mealsDeductibleC;
+    const setAsideC = deductibleProfitC > 0 ? halfUp(deductibleProfitC * setAsidePct, 100) : 0;
+    let ownerDepositsC = 0, ownerDrawsC = 0, needsInC = 0, needsOutC = 0, sumAllC = 0;
+    for (const r of rows) {
+      sumAllC += r.amountC;
+      if (r.category === "Owner deposit") ownerDepositsC += r.amountC;
+      if (r.category === "Owner draw") ownerDrawsC -= r.amountC;
+      if (r.cls === "Needs a decision") { if (r.amountC > 0) needsInC += r.amountC; else needsOutC -= r.amountC; }
+    }
+    const needs = rows.filter(r => r.cls === "Needs a decision").map(r => ({ account: r.account, row: r.row, date: r.date, description: r.description, amountC: r.amountC }));
+
+    // ---------- warnings ----------
+    const warnings = [];
+    const bankHasRows = rows.some(r => r.kind === "bank");
+    (accounts || []).forEach((a, ai) => {
+      if (!a || a.kind !== "card") return;
+      const mine = rows.filter(r => r.ai === ai);
+      if (mine.length && bankHasRows && !mine.some(r => r.pairId))
+        warnings.push(a.name + ': no payments to this card were found in your bank export — check "purchases are positive".');
+    });
+
+    // ---------- audit ----------
+    const cnt = c => rows.filter(r => r.cls === c).length;
+    const counts = {
+      accounts: nAccounts, rowsIn, accepted: rows.length, refused: refused.length,
+      pnlRows: cnt("P&L"), transferRows: cnt("Transfer"), cardPaymentRows: cnt("Card payment"),
+      ownerRows: cnt("Owner"), needsRows: cnt("Needs a decision"), pairs, ruleProblems: ruleProblems.length
+    };
+    const CLS = ["P&L", "Transfer", "Card payment", "Owner", "Needs a decision"];
+    const countsTie = rows.every(r => CLS.includes(r.cls)) &&
+      counts.accepted === counts.pnlRows + counts.transferRows + counts.cardPaymentRows + counts.ownerRows + counts.needsRows;
+    let pairsZero = true;
+    for (let k = 1; k <= pairs; k++) {
+      const m = rows.filter(r => r.pairId === k);
+      if (m.length !== 2 || m[0].ai === m[1].ai || m[0].amountC + m[1].amountC !== 0) pairsZero = false;
+    }
+    const moneyTie = sumAllC === profitC + ownerDepositsC - ownerDrawsC + (needsInC - needsOutC);
+    const monthsTie = pnl.every(L => L.byMonth.reduce((s, v) => s + v, 0) === L.totalC);
+    const trusted = countsTie && pairsZero && moneyTie && monthsTie;
+    const firstFail = !countsTie ? "rows do not add up to their classes" : !pairsZero ? "a matched pair does not cancel out"
+      : !moneyTie ? "the money in your files does not equal profit + owner money + undecided rows" : !monthsTie ? "a month column does not add up to its total" : "";
+    const banner = trusted ? "" : "DO NOT TRUST THESE BOOKS — " + firstFail;
+
+    return {
+      counts, months, pnl,
+      money: { incomeC, expensesC, profitC, mealsC, mealsDeductibleC, deductibleProfitC, setAsideC, ownerDepositsC, ownerDrawsC, needsInC, needsOutC, sumAllC },
+      ledger: rows.map(r => ({ account: r.account, row: r.row, date: r.date, description: r.description, amountC: r.amountC, cls: r.cls, category: r.category, pairId: r.pairId })),
+      needs, refused, ruleProblems, accountErrors, warnings,
+      recon: { countsTie, pairsZero, moneyTie, monthsTie, trusted, final: needs.length === 0, banner }
+    };
+  }
+
+  const BK = { build, fmt, parseCents, parseDate, parseCsv, CATEGORIES, EXPENSES };
+  root.BK = BK;
+  if (typeof module !== "undefined" && module.exports) module.exports = { BK };
+})(typeof window !== "undefined" ? window : globalThis);
+
+</script>
+<script>
+"use strict";
+const SAMPLE = {"checking":"Date,Description,Amount\n07/01/2026,SECURE STOR UNIT 14,-185.00\n07/02/2026,ONLINE TRANSFER FROM PERSONAL CHK ...8812,\"3,000.00\"\n07/05/2026,STATE FARM INSURANCE PREM,-412.00\n07/06/2026,SQUARE DEPOSIT 7Q2XK,\"1,642.50\"\n07/08/2026,ZELLE TRANSFER FROM M OKAFOR,240.00\n07/10/2026,MOBILE CHECK DEPOSIT,\"2,850.00\"\n07/12/2026,VERIZON WIRELESS AUTOPAY,-96.40\n07/13/2026,SQUARE DEPOSIT 7Q2XK,\"1,918.00\"\n07/15/2026,ONLINE TRANSFER TO SAVINGS ...2290,\"-4,000.00\"\n07/18/2026,ZELLE PAYMENT TO K BOONE,-640.00\n07/20/2026,SQUARE DEPOSIT 7Q2XK,\"1,587.25\"\n07/22/2026,ZELLE TRANSFER FROM BRIGHTWATER HOA,\"2,400.00\"\n07/24/2026,VISA ONLINE PAYMENT ...0932,\"-1,412.08\"\n07/27/2026,SQUARE DEPOSIT 7Q2XK,\"2,104.75\"\n07/28/2026,MONTHLY SERVICE FEE,-15.00\n07/31/2026,ONLINE TRANSFER TO PERSONAL CHK ...8812,\"-3,500.00\"\n07/31/2026,BALANCE FORWARD,\n08/01/2026,SECURE STOR UNIT 14,-185.00\n08/03/2026,SQUARE DEPOSIT 7Q2XK,\"1,733.00\"\n08/04/2026,ZELLE TRANSFER FROM T LINDQVIST,185.00\n08/05/2026,STATE FARM INSURANCE PREM,-412.00\n08/07/2026,MOBILE CHECK DEPOSIT,\"2,850.00\"\n08/09/2026,ATM WITHDRAWAL #0912 MAIN ST,-200.00\n08/10/2026,SQUARE DEPOSIT 7Q2XK,\"1,865.50\"\n08/12/2026,VERIZON WIRELESS AUTOPAY,-96.40\n08/15/2026,ZELLE PAYMENT TO K BOONE,-640.00\n08/17/2026,SQUARE DEPOSIT 7Q2XK,\"1,496.00\"\n08/20/2026,CHECK 1043,-850.00\n08/24/2026,SQUARE DEPOSIT 7Q2XK,\"2,012.25\"\n08/25/2026,VISA ONLINE PAYMENT ...0932,\"-1,866.31\"\n08/26/2026,ZELLE TRANSFER FROM CEDAR ROW APTS,\"3,600.00\"\n08/28/2026,MONTHLY SERVICE FEE,-15.00\n08/31/2026,SQUARE DEPOSIT 7Q2XK,\"1,778.50\"\n08/31/2026,ONLINE TRANSFER TO PERSONAL CHK ...8812,\"-3,500.00\"\n09/01/2026,SECURE STOR UNIT 14,-185.00\n09/05/2026,STATE FARM INSURANCE PREM,-412.00\n09/08/2026,SQUARE DEPOSIT 7Q2XK,\"1,689.75\"\n09/11/2026,MOBILE CHECK DEPOSIT,\"2,850.00\"\n09/12/2026,VERIZON WIRELESS AUTOPAY,-96.40\n09/14/2026,SQUARE DEPOSIT 7Q2XK,\"1,954.00\"\n09/14/2026,ONLINE TRANSFER FROM SAVINGS ...2290,\"1,500.00\"\n09/16/2026,ZELLE TRANSFER FROM R ABARA,390.00\n09/19/2026,ZELLE PAYMENT TO K BOONE,-640.00\n09/21/2026,SQUARE DEPOSIT 7Q2XK,\"1,571.25\"\n09/25/2026,VISA ONLINE PAYMENT ...0932,\"-2,204.77\"\n09/28/2026,SQUARE DEPOSIT 7Q2XK,\"1,830.25\"\n09/28/2026,MONTHLY SERVICE FEE,-15.00\n09/30/2026,ONLINE TRANSFER TO PERSONAL CHK ...8812,\"-3,500.00\"\n","savings":"Date,Description,Amount\n07/15/2026,ONLINE TRANSFER FROM CHK ...4417,4000.00\n09/12/2026,ONLINE TRANSFER TO CHK ...4417,-1500.00\n","visa":"Date,Description,Amount\n07/01/2026,GOOGLE *ADS 4471,150.00\n07/02/2026,ROUTEPRO SOFTWARE,49.00\n07/03/2026,SHELL OIL 57442,71.18\n07/09/2026,HOME DEPOT #4412,489.00\n07/09/2026,UNGER SUPPLY CO,214.60\n07/11/2026,CHEVRON 0091,64.02\n07/14/2026,BLUE HERON DINER,46.20\n07/16/2026,HOME DEPOT RETURN #4412,-34.97\n07/19/2026,SHELL OIL 57442,82.40\n07/21/2026,VISTAPRINT,64.99\n07/25/2026,PAYMENT THANK YOU,-1412.08\n07/29/2026,CHEVRON 0091,58.77\n08/01/2026,GOOGLE *ADS 4471,150.00\n08/02/2026,ROUTEPRO SOFTWARE,49.00\n08/06/2026,SHELL OIL 57442,77.35\n08/12/2026,PANERA BREAD #601,23.86\n08/14/2026,CHEVRON 0091,69.90\n08/19/2026,HOME DEPOT #4412,126.43\n08/22/2026,SHELL OIL 57442,88.14\n08/26/2026,PAYMENT THANK YOU,-1866.31\n08/27/2026,FORD COMMERCIAL SVC,\"1,284.50\"\n08/30/2026,CHEVRON 0091,61.26\n09/01/2026,GOOGLE *ADS 4471,150.00\n09/02/2026,ROUTEPRO SOFTWARE,49.00\n09/05/2026,SHELL OIL 57442,74.81\n09/09/2026,HOME DEPOT #4412,88.17\n09/13/2026,CHEVRON 0091,92.05\n09/17/2026,LUCKY 8 NOODLE,61.40\n09/22/2026,SHELL OIL 57442,66.48\n09/26/2026,PAYMENT THANK YOU,-2204.77\n09/29/2026,CHEVRON 0091,79.63\nPENDING,AMAZON MKTPLACE PMTS,27.99\n","rules":"# keyword => category   (the longest keyword that appears in a description wins)\nSQUARE DEPOSIT => Sales\nMOBILE CHECK DEPOSIT => Sales\nZELLE TRANSFER FROM => Sales\nFROM PERSONAL CHK => Owner deposit\nTO PERSONAL CHK => Owner draw\nSHELL OIL => Car and truck\nCHEVRON => Car and truck\nFORD COMMERCIAL => Repairs and maintenance\nHOME DEPOT => Supplies\nUNGER SUPPLY => Supplies\nGOOGLE *ADS => Advertising\nVISTAPRINT => Advertising\nROUTEPRO => Software and subscriptions\nDINER => Meals\nPANERA => Meals\nNOODLE => Meals\nSTATE FARM => Insurance\nVERIZON => Utilities\nZELLE PAYMENT TO K BOONE => Contract labor\nSERVICE FEE => Bank fees\nSECURE STOR => Rent\n"};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const money = c => BK.fmt(c);
+const DEFAULT_ACCTS = [{ name: "Checking", kind: "bank" }, { name: "Savings", kind: "bank" }, { name: "Credit card", kind: "card" }];
+$("accts").innerHTML = DEFAULT_ACCTS.map((a, i) => `
+  <div class="box">
+    <label for="an${i}">Account name</label><input id="an${i}" type="text" value="${esc(a.name)}">
+    <label for="ak${i}">Type</label><select id="ak${i}"><option value="bank"${a.kind === "bank" ? " selected" : ""}>Bank account</option><option value="card"${a.kind === "card" ? " selected" : ""}>Credit card</option></select>
+    <div class="chk" id="apw${i}"><input id="ap${i}" type="checkbox" checked><label for="ap${i}" style="margin:0">purchases show as positive numbers</label></div>
+    <label for="at${i}">Paste the export, or pick the file</label><textarea id="at${i}" spellcheck="false" placeholder="Date,Description,Amount"></textarea>
+    <input id="af${i}" type="file" accept=".csv,text/csv,text/plain" style="margin-top:6px;font-size:12.5px">
+  </div>`).join("");
+for (let i = 0; i < 3; i++) {
+  const sync = () => $("apw" + i).classList.toggle("hide", $("ak" + i).value !== "card");
+  $("ak" + i).addEventListener("change", sync); sync();
+  $("af" + i).addEventListener("change", e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { $("at" + i).value = t; if (!$("an" + i).value.trim() || DEFAULT_ACCTS.some(a => a.name === $("an" + i).value)) $("an" + i).value = f.name.replace(/\.[^.]+$/, ""); }); });
+}
+$("catlist").textContent = "Categories: " + BK.CATEGORIES.join(" · ");
+const intVal = id => { const v = Number($(id).value); return Number.isInteger(v) ? v : undefined; };
+const pctShown = (id, d) => { const v = intVal(id); return v !== undefined && v >= 0 && v <= 100 ? v : d; };
+function accounts() {
+  return [0, 1, 2].map(i => ({ name: $("an" + i).value.trim() || "Account " + (i + 1), kind: $("ak" + i).value,
+    purchasesPositive: $("ak" + i).value === "card" && $("ap" + i).checked, text: $("at" + i).value }));
+}
+let LAST = null;
+function run() {
+  $("error").classList.add("hide");
+  const acc = accounts();
+  if (!acc.some(a => a.text.trim())) { $("error").textContent = "Paste or pick at least one export first — or load the sample business."; $("error").classList.remove("hide"); $("results").classList.add("hide"); return; }
+  const R = BK.build(acc, { rules: $("rules").value, pairDays: intVal("pairDays"), mealsPct: intVal("mealsPct"), setAsidePct: intVal("setAside") });
+  LAST = R; render(R);
+}
+function render(R) {
+  const M = R.money, C = R.counts;
+  $("results").classList.remove("hide");
+  $("banner").textContent = R.recon.banner; $("banner").classList.toggle("hide", R.recon.trusted);
+  const st = $("status");
+  st.className = R.recon.final ? "final" : "open";
+  st.textContent = R.recon.final ? "FINAL — every row has a home. These books add up."
+    : `NOT FINAL — ${C.needsRows} row${C.needsRows === 1 ? "" : "s"} need${C.needsRows === 1 ? "s" : ""} a decision (${money(M.needsInC)} in, ${money(M.needsOutC)} out). The profit below leaves ${C.needsRows === 1 ? "it" : "them"} out.`;
+  $("warnings").innerHTML = R.warnings.map(w => `<li>⚠ ${esc(w)}</li>`).join(""); $("warnings").classList.toggle("hide", !R.warnings.length);
+  $("t_sales").textContent = money(M.incomeC); $("t_sales_s").textContent = R.pnl[0] ? `${R.ledger.filter(r => r.category === "Sales").length} deposits` : "";
+  $("t_exp").textContent = money(M.expensesC); $("t_exp_s").textContent = `${R.pnl.length - 1} categories`;
+  $("t_profit").textContent = money(M.profitC); $("t_profit").classList.toggle("neg", M.profitC < 0);
+  $("t_profit_s").textContent = R.recon.final ? "sales minus business expenses" : "so far — decisions pending";
+  $("t_aside").textContent = money(M.setAsideC); $("t_aside_s").textContent = `${pctShown("setAside", 25)}% of ${money(M.deductibleProfitC)} (meals at ${pctShown("mealsPct", 50)}%)`;
+  // needs
+  const opts = `<option value="">— pick one —</option>` + BK.CATEGORIES.map(c => `<option>${esc(c)}</option>`).join("");
+  $("needs").querySelector("tbody").innerHTML = R.needs.map((n, k) => `<tr><td>${n.date}</td><td>${esc(n.account)}</td><td>${esc(n.description)}</td>
+    <td class="n${n.amountC < 0 ? " neg" : ""}">${money(n.amountC)}</td><td><select id="nc${k}">${opts}</select></td><td><button class="small" data-k="${k}">Add rule</button></td></tr>`).join("");
+  $("needs").classList.toggle("hide", !R.needs.length); $("needsNone").classList.toggle("hide", !!R.needs.length);
+  $("needs").querySelectorAll("button[data-k]").forEach(b => b.onclick = () => {
+    const k = +b.dataset.k; const n = R.needs[k];
+    if (!$("nc" + k).value) { $("nc" + k).focus(); return; }
+    const line = n.description.trim() + " => " + $("nc" + k).value;
+    $("rules").value = $("rules").value.replace(/\s*$/, "") + "\n" + line + "\n"; run();
+  });
+  // P&L
+  const mn = m => new Date(m + "-01T00:00:00Z").toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+  $("pnl").querySelector("thead").innerHTML = `<tr><th></th>${R.months.map(m => `<th class="n">${mn(m)}</th>`).join("")}<th class="n">Total</th></tr>`;
+  const cells = (arr, t) => arr.map(v => `<td class="n${v < 0 ? " neg" : ""}">${money(v)}</td>`).join("") + `<td class="n${t < 0 ? " neg" : ""}">${money(t)}</td>`;
+  let body = R.pnl.map((L, k) => `<tr class="${k === 0 ? "inc" : ""}"><td>${esc(L.category)}</td>${cells(L.byMonth, L.totalC)}</tr>`).join("");
+  const sumBy = i => R.pnl.slice(1).reduce((s, L) => s + L.byMonth[i], 0);
+  const expM = R.months.map((_, i) => sumBy(i));
+  body += `<tr class="tot"><td>Total expenses</td>${cells(expM, M.expensesC)}</tr>`;
+  body += `<tr class="tot"><td>Profit</td>${cells(R.months.map((_, i) => R.pnl[0].byMonth[i] - expM[i]), M.profitC)}</tr>`;
+  if (M.mealsC) body += `<tr class="sub"><td colspan="${R.months.length + 1}">Meals ${money(M.mealsC)} counted at ${pctShown("mealsPct", 50)}% for tax: ${money(M.mealsDeductibleC)}</td><td class="n">${money(M.mealsDeductibleC)}</td></tr>`;
+  body += `<tr class="sub"><td colspan="${R.months.length + 1}">Profit for the set-aside (meals adjusted)</td><td class="n">${money(M.deductibleProfitC)}</td></tr>`;
+  body += `<tr class="sub"><td colspan="${R.months.length + 1}">Set aside at ${pctShown("setAside", 25)}%</td><td class="n">${money(M.setAsideC)}</td></tr>`;
+  $("pnl").querySelector("tbody").innerHTML = body;
+  $("pnlNote").textContent = R.recon.final ? "" : "(provisional until the decisions above are made)";
+  // not profit
+  const pairs = {}; R.ledger.filter(r => r.pairId).forEach(r => (pairs[r.pairId] = pairs[r.pairId] || []).push(r));
+  const pl = Object.values(pairs).map(p => { const out = p.find(r => r.amountC < 0), inn = p.find(r => r.amountC > 0);
+    return `<li><span class="tag pair">${esc(out.category)}</span> ${money(inn.amountC)} · ${esc(out.account)} ${out.date} → ${esc(inn.account)} ${inn.date}</li>`; }).join("");
+  $("notprofit").innerHTML = `<div>Owner deposits (money you put in): <b>${money(M.ownerDepositsC)}</b> · Owner draws (money you paid yourself): <b>${money(M.ownerDrawsC)}</b></div>
+    <div class="hint">${C.pairs} matched pair${C.pairs === 1 ? "" : "s"} between your own accounts (${C.transferRows / 2} transfer${C.transferRows === 2 ? "" : "s"}, ${C.cardPaymentRows / 2} card payment${C.cardPaymentRows === 2 ? "" : "s"}) — each one cancels to $0.00:</div><ul>${pl}</ul>`;
+  // refused
+  $("refused").innerHTML = R.refused.map(r => `<li><b>${esc(r.account)}</b>, line ${r.row}: ${esc(r.reason)}</li>`).join("");
+  $("ruleprob").innerHTML = R.ruleProblems.map(r => `<li>Rule on line ${r.line} ignored (<code>${esc(r.text)}</code>): ${esc(r.reason)}</li>`).join("");
+  $("accterr").innerHTML = R.accountErrors.map(r => `<li><b>${esc(r.account)}</b> was not read: ${esc(r.error)}</li>`).join("");
+  $("probNone").classList.toggle("hide", !!(R.refused.length + R.ruleProblems.length + R.accountErrors.length));
+  // recon
+  const tick = ok => ok ? "<span class='ok'>TIES ✓</span>" : "<span class='bad'>DOES NOT TIE ✗</span>";
+  $("recon").innerHTML =
+    `rows:  ${C.rowsIn} in your files = ${C.accepted} used + ${C.refused} refused<br>` +
+    `       ${C.accepted} used = ${C.pnlRows} profit &amp; loss + ${C.transferRows + C.cardPaymentRows} matched + ${C.ownerRows} owner + ${C.needsRows} undecided   ${tick(R.recon.countsTie)}<br>` +
+    `money: every row added together ${money(M.sumAllC)} = profit ${money(M.profitC)} + owner in ${money(M.ownerDepositsC)} − owner out ${money(M.ownerDrawsC)} + undecided ${money(M.needsInC - M.needsOutC)}   ${tick(R.recon.moneyTie)}<br>` +
+    `pairs: ${C.pairs} matched pairs each cancel to $0.00   ${tick(R.recon.pairsZero)}<br>` +
+    `months: every line's months add up to its total   ${tick(R.recon.monthsTie)}`;
+  // ledger
+  const tagOf = r => r.cls === "Needs a decision" ? "need" : r.pairId ? "pair" : r.cls === "Owner" ? "own" : "";
+  $("ledger").querySelector("tbody").innerHTML = R.ledger.map(r => `<tr><td>${r.date}</td><td>${esc(r.account)}</td><td>${esc(r.description)}</td><td class="n${r.amountC < 0 ? " neg" : ""}">${money(r.amountC)}</td><td><span class="tag ${tagOf(r)}">${esc(r.category)}</span></td></tr>`).join("");
+  $("ledgerNote").textContent = `${R.ledger.length} rows`;
+  window.__done = true;
+}
+$("run").onclick = () => { window.__done = false; run(); };
+$("loadSample").onclick = () => {
+  const names = ["Business Checking ...4417", "Business Savings ...2290", "Business Visa ...0932"], kinds = ["bank", "bank", "card"];
+  [SAMPLE.checking, SAMPLE.savings, SAMPLE.visa].forEach((t, i) => { $("an" + i).value = names[i]; $("ak" + i).value = kinds[i]; $("ap" + i).checked = true; $("at" + i).value = t; $("ak" + i).dispatchEvent(new Event("change")); });
+  $("rules").value = SAMPLE.rules; $("sampleNote").classList.remove("hide"); $("pairDays").value = 3; $("mealsPct").value = 50; $("setAside").value = 25;
+  window.__done = false; run();
+};
+$("dl").onclick = () => {
+  if (!LAST) return;
+  const q = s => /[",\n]/.test(s) ? '"' + String(s).replace(/"/g, '""') + '"' : s;
+  const lines = ["Date,Account,Description,Amount,Category"].concat(LAST.ledger.map(r => [r.date, q(r.account), q(r.description), (r.amountC / 100).toFixed(2), q(r.category)].join(",")));
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([lines.join("\n") + "\n"], { type: "text/csv" }));
+  a.download = "categorized_books.csv"; document.body.appendChild(a); a.click(); a.remove();
+};
+["pairDays", "mealsPct", "setAside"].forEach(id => $(id).addEventListener("change", () => { if (LAST) run(); }));
+for (let i = 0; i < 3; i++) $("ap" + i).addEventListener("change", () => { if (LAST) run(); });
+window.__loaded = true;
+</script></body></html>
