@@ -46,6 +46,10 @@ tr.sub td{color:var(--dim);font-size:13px}
 .tag{display:inline-block;font-size:11.5px;padding:1px 7px;border-radius:999px;background:#EEEBE1;color:var(--dim)}
 .tag.need{background:#B3362B18;color:var(--warn);font-weight:700}.tag.pair{background:#5B3FA818;color:var(--acc)}.tag.own{background:#66751F1F;color:var(--acc2)}
 #ledgerWrap{max-height:420px;overflow:auto}
+.bal{display:grid;grid-template-columns:1fr 1fr;gap:8px}.bal label{margin-top:8px}
+#stmtNote{font-size:13px;color:var(--dim);margin:-4px 0 12px 2px}
+#stmts li{margin:4px 0}#stmts .ok{color:var(--ok);font-weight:700}#stmts .bad{color:var(--warn);font-weight:700}#stmts .dim{color:var(--dim)}
+#stmts .nums{font:12.5px var(--mono);color:var(--dim)}
 footer{margin-top:30px;font-size:12.5px;color:var(--dim)}
 @media (max-width:900px){.accts,.set,.tiles{grid-template-columns:1fr}}
 </style></head><body><div class="wrap">
@@ -76,6 +80,7 @@ footer{margin-top:30px;font-size:12.5px;color:var(--dim)}
 <div id="results" class="hide">
   <div id="banner" class="hide"></div>
   <div id="status"></div>
+  <div id="stmtNote" class="hide"></div>
   <ul id="warnings" class="hide"></ul>
   <div class="tiles">
     <div class="tile"><div class="k">Sales</div><div class="v" id="t_sales"></div><div class="s" id="t_sales_s"></div></div>
@@ -91,14 +96,17 @@ footer{margin-top:30px;font-size:12.5px;color:var(--dim)}
   <div class="sec"><h3>Not profit, not expenses <span class="note">your own money moving around</span></h3><div id="notprofit"></div></div>
   <div class="sec" id="probSec"><h3>Rows and rules it refused <span class="note">out loud, with the reason</span></h3>
     <ul id="refused"></ul><ul id="ruleprob"></ul><ul id="accterr"></ul><div id="probNone" class="hint">Nothing refused.</div></div>
+  <div class="sec" id="stmtSec"><h3>Tie-out to your statements <span class="note">each account's closing balance, worked out from your file, against the statement</span> <button id="dlStmt" class="small sec2 hide">Download the statement check</button></h3>
+    <ul id="stmts"></ul>
+    <div class="hint" id="stmtHint">Rows this page refused (pending charges, balance-forward lines) aren't counted — they aren't transactions on your statement. For a credit card, enter the amount owed.</div></div>
   <div class="sec"><h3>Proof <span class="note">every run re-adds the books before showing them</span></h3><div id="recon"></div></div>
   <div class="sec"><h3>Every row, and where it went <span class="note" id="ledgerNote"></span> <button id="dl" class="small sec2">Download the categorized CSV</button></h3>
     <div id="ledgerWrap"><table id="ledger"><thead><tr><th>Date</th><th>Account</th><th>Description</th><th class="n">Amount</th><th>Category</th></tr></thead><tbody></tbody></table></div></div>
 </div>
-<footer>Not tax advice. This page sorts your own bank records by your own rules and shows its arithmetic; your accountant decides what is deductible. Sample business is fictional.</footer>
+<footer>Not tax advice. This page sorts your own bank records by your own rules and shows its arithmetic; your accountant decides what is deductible. Sample business is fictional. v1.1 — adds the statement tie-out.</footer>
 </div>
 <script>
-/* The Bookkeeping Tracker — final engine. Implements SPEC.md exactly. No network, no clock.
+/* The Bookkeeping Tracker — final engine (v1.1: + statement check). Implements SPEC.md exactly. No network, no clock.
    (c) sample build for the Build It With AI giveaway. Fictional data only. */
 (function (root) {
   "use strict";
@@ -196,9 +204,10 @@ footer{margin-top:30px;font-size:12.5px;color:var(--dim)}
 
     const refused = [], accountErrors = [], rows = [];
     let rowsIn = 0, nAccounts = 0;
+    const counted = [];
     (accounts || []).forEach((a, ai) => {
       if (!a || !String(a.text || "").trim()) return;
-      nAccounts++;
+      nAccounts++; counted.push(ai);
       const parsed = parseCsv(a.text);
       const hdr = parsed.shift();
       const col = {}; (hdr ? hdr.cells : []).forEach((h, k) => { const n = h.toLowerCase(); if (!(n in col)) col[n] = k; });
@@ -302,17 +311,52 @@ footer{margin-top:30px;font-size:12.5px;color:var(--dim)}
     }
     const moneyTie = sumAllC === profitC + ownerDepositsC - ownerDrawsC + (needsInC - needsOutC);
     const monthsTie = pnl.every(L => L.byMonth.reduce((s, v) => s + v, 0) === L.totalC);
-    const trusted = countsTie && pairsZero && moneyTie && monthsTie;
+
+    // ---------- statement check (v1.1) ----------
+    const statements = counted.map(ai => {
+      const a = accounts[ai], kind = a.kind === "card" ? "card" : "bank";
+      const fileC = rows.reduce((s, r) => r.ai === ai ? s + r.amountC : s, 0);
+      const raw = v => (v === undefined || v === null) ? "" : String(v).trim();
+      const os = raw(a.stmtOpen), cs = raw(a.stmtClose);
+      const o = os ? parseCents(os) : null, c = cs ? parseCents(cs) : null;
+      const bad = [];
+      if (os && o === null) bad.push('opening balance unreadable: "' + os + '"');
+      if (cs && c === null) bad.push('closing balance unreadable: "' + cs + '"');
+      const e = { account: a.name, kind, status: "", openingC: o, closingC: c, fileC, expectedC: null, diffC: null, note: "" };
+      if (bad.length) { e.status = "unreadable"; e.note = bad.join("; "); }
+      else if (!os && !cs) { e.status = "none"; e.note = "no statement balances entered"; }
+      else if (!os || !cs) { e.status = "one"; e.note = "enter both balances to check this account"; }
+      else {
+        e.expectedC = kind === "card" ? o - fileC : o + fileC;
+        e.diffC = c - e.expectedC;
+        if (e.diffC === 0) { e.status = "matched"; e.note = "Matches the statement ✓"; }
+        else {
+          const X = fmt(Math.abs(e.diffC)), what = kind === "card" ? "owed" : "money in";
+          const dir = e.diffC > 0 ? "the statement shows " + X + " more " + what + " than your file." : "your file shows " + X + " more " + what + " than the statement.";
+          e.status = "off"; e.note = "Off by " + X + " — " + dir + " The file is missing a transaction, or has an extra one.";
+        }
+      }
+      return e;
+    });
+    const statementsTie = statements.every(e => e.status !== "off" && e.status !== "unreadable");
+    const statementsMatched = statements.filter(e => e.status === "matched").length;
+    const fileTotalsTie = statements.reduce((s, e) => s + e.fileC, 0) === sumAllC;
+    const final = needs.length === 0 && statementsTie;
+    const hasRows = ai => rows.some(r => r.ai === ai);
+    const tiedOut = final && statementsMatched > 0 && statements.every((e, k) => !hasRows(counted[k]) || e.status === "matched");
+
+    const trusted = countsTie && pairsZero && moneyTie && monthsTie && fileTotalsTie;
     const firstFail = !countsTie ? "rows do not add up to their classes" : !pairsZero ? "a matched pair does not cancel out"
-      : !moneyTie ? "the money in your files does not equal profit + owner money + undecided rows" : !monthsTie ? "a month column does not add up to its total" : "";
+      : !moneyTie ? "the money in your files does not equal profit + owner money + undecided rows" : !monthsTie ? "a month column does not add up to its total"
+      : !fileTotalsTie ? "an account's file total does not match its rows" : "";
     const banner = trusted ? "" : "DO NOT TRUST THESE BOOKS — " + firstFail;
 
     return {
       counts, months, pnl,
       money: { incomeC, expensesC, profitC, mealsC, mealsDeductibleC, deductibleProfitC, setAsideC, ownerDepositsC, ownerDrawsC, needsInC, needsOutC, sumAllC },
       ledger: rows.map(r => ({ account: r.account, row: r.row, date: r.date, description: r.description, amountC: r.amountC, cls: r.cls, category: r.category, pairId: r.pairId })),
-      needs, refused, ruleProblems, accountErrors, warnings,
-      recon: { countsTie, pairsZero, moneyTie, monthsTie, trusted, final: needs.length === 0, banner }
+      needs, refused, ruleProblems, accountErrors, warnings, statements,
+      recon: { countsTie, pairsZero, moneyTie, monthsTie, trusted, final, banner, statementsTie, statementsMatched, tiedOut, fileTotalsTie }
     };
   }
 
@@ -324,7 +368,7 @@ footer{margin-top:30px;font-size:12.5px;color:var(--dim)}
 </script>
 <script>
 "use strict";
-const SAMPLE = {"checking":"Date,Description,Amount\n07/01/2026,SECURE STOR UNIT 14,-185.00\n07/02/2026,ONLINE TRANSFER FROM PERSONAL CHK ...8812,\"3,000.00\"\n07/05/2026,STATE FARM INSURANCE PREM,-412.00\n07/06/2026,SQUARE DEPOSIT 7Q2XK,\"1,642.50\"\n07/08/2026,ZELLE TRANSFER FROM M OKAFOR,240.00\n07/10/2026,MOBILE CHECK DEPOSIT,\"2,850.00\"\n07/12/2026,VERIZON WIRELESS AUTOPAY,-96.40\n07/13/2026,SQUARE DEPOSIT 7Q2XK,\"1,918.00\"\n07/15/2026,ONLINE TRANSFER TO SAVINGS ...2290,\"-4,000.00\"\n07/18/2026,ZELLE PAYMENT TO K BOONE,-640.00\n07/20/2026,SQUARE DEPOSIT 7Q2XK,\"1,587.25\"\n07/22/2026,ZELLE TRANSFER FROM BRIGHTWATER HOA,\"2,400.00\"\n07/24/2026,VISA ONLINE PAYMENT ...0932,\"-1,412.08\"\n07/27/2026,SQUARE DEPOSIT 7Q2XK,\"2,104.75\"\n07/28/2026,MONTHLY SERVICE FEE,-15.00\n07/31/2026,ONLINE TRANSFER TO PERSONAL CHK ...8812,\"-3,500.00\"\n07/31/2026,BALANCE FORWARD,\n08/01/2026,SECURE STOR UNIT 14,-185.00\n08/03/2026,SQUARE DEPOSIT 7Q2XK,\"1,733.00\"\n08/04/2026,ZELLE TRANSFER FROM T LINDQVIST,185.00\n08/05/2026,STATE FARM INSURANCE PREM,-412.00\n08/07/2026,MOBILE CHECK DEPOSIT,\"2,850.00\"\n08/09/2026,ATM WITHDRAWAL #0912 MAIN ST,-200.00\n08/10/2026,SQUARE DEPOSIT 7Q2XK,\"1,865.50\"\n08/12/2026,VERIZON WIRELESS AUTOPAY,-96.40\n08/15/2026,ZELLE PAYMENT TO K BOONE,-640.00\n08/17/2026,SQUARE DEPOSIT 7Q2XK,\"1,496.00\"\n08/20/2026,CHECK 1043,-850.00\n08/24/2026,SQUARE DEPOSIT 7Q2XK,\"2,012.25\"\n08/25/2026,VISA ONLINE PAYMENT ...0932,\"-1,866.31\"\n08/26/2026,ZELLE TRANSFER FROM CEDAR ROW APTS,\"3,600.00\"\n08/28/2026,MONTHLY SERVICE FEE,-15.00\n08/31/2026,SQUARE DEPOSIT 7Q2XK,\"1,778.50\"\n08/31/2026,ONLINE TRANSFER TO PERSONAL CHK ...8812,\"-3,500.00\"\n09/01/2026,SECURE STOR UNIT 14,-185.00\n09/05/2026,STATE FARM INSURANCE PREM,-412.00\n09/08/2026,SQUARE DEPOSIT 7Q2XK,\"1,689.75\"\n09/11/2026,MOBILE CHECK DEPOSIT,\"2,850.00\"\n09/12/2026,VERIZON WIRELESS AUTOPAY,-96.40\n09/14/2026,SQUARE DEPOSIT 7Q2XK,\"1,954.00\"\n09/14/2026,ONLINE TRANSFER FROM SAVINGS ...2290,\"1,500.00\"\n09/16/2026,ZELLE TRANSFER FROM R ABARA,390.00\n09/19/2026,ZELLE PAYMENT TO K BOONE,-640.00\n09/21/2026,SQUARE DEPOSIT 7Q2XK,\"1,571.25\"\n09/25/2026,VISA ONLINE PAYMENT ...0932,\"-2,204.77\"\n09/28/2026,SQUARE DEPOSIT 7Q2XK,\"1,830.25\"\n09/28/2026,MONTHLY SERVICE FEE,-15.00\n09/30/2026,ONLINE TRANSFER TO PERSONAL CHK ...8812,\"-3,500.00\"\n","savings":"Date,Description,Amount\n07/15/2026,ONLINE TRANSFER FROM CHK ...4417,4000.00\n09/12/2026,ONLINE TRANSFER TO CHK ...4417,-1500.00\n","visa":"Date,Description,Amount\n07/01/2026,GOOGLE *ADS 4471,150.00\n07/02/2026,ROUTEPRO SOFTWARE,49.00\n07/03/2026,SHELL OIL 57442,71.18\n07/09/2026,HOME DEPOT #4412,489.00\n07/09/2026,UNGER SUPPLY CO,214.60\n07/11/2026,CHEVRON 0091,64.02\n07/14/2026,BLUE HERON DINER,46.20\n07/16/2026,HOME DEPOT RETURN #4412,-34.97\n07/19/2026,SHELL OIL 57442,82.40\n07/21/2026,VISTAPRINT,64.99\n07/25/2026,PAYMENT THANK YOU,-1412.08\n07/29/2026,CHEVRON 0091,58.77\n08/01/2026,GOOGLE *ADS 4471,150.00\n08/02/2026,ROUTEPRO SOFTWARE,49.00\n08/06/2026,SHELL OIL 57442,77.35\n08/12/2026,PANERA BREAD #601,23.86\n08/14/2026,CHEVRON 0091,69.90\n08/19/2026,HOME DEPOT #4412,126.43\n08/22/2026,SHELL OIL 57442,88.14\n08/26/2026,PAYMENT THANK YOU,-1866.31\n08/27/2026,FORD COMMERCIAL SVC,\"1,284.50\"\n08/30/2026,CHEVRON 0091,61.26\n09/01/2026,GOOGLE *ADS 4471,150.00\n09/02/2026,ROUTEPRO SOFTWARE,49.00\n09/05/2026,SHELL OIL 57442,74.81\n09/09/2026,HOME DEPOT #4412,88.17\n09/13/2026,CHEVRON 0091,92.05\n09/17/2026,LUCKY 8 NOODLE,61.40\n09/22/2026,SHELL OIL 57442,66.48\n09/26/2026,PAYMENT THANK YOU,-2204.77\n09/29/2026,CHEVRON 0091,79.63\nPENDING,AMAZON MKTPLACE PMTS,27.99\n","rules":"# keyword => category   (the longest keyword that appears in a description wins)\nSQUARE DEPOSIT => Sales\nMOBILE CHECK DEPOSIT => Sales\nZELLE TRANSFER FROM => Sales\nFROM PERSONAL CHK => Owner deposit\nTO PERSONAL CHK => Owner draw\nSHELL OIL => Car and truck\nCHEVRON => Car and truck\nFORD COMMERCIAL => Repairs and maintenance\nHOME DEPOT => Supplies\nUNGER SUPPLY => Supplies\nGOOGLE *ADS => Advertising\nVISTAPRINT => Advertising\nROUTEPRO => Software and subscriptions\nDINER => Meals\nPANERA => Meals\nNOODLE => Meals\nSTATE FARM => Insurance\nVERIZON => Utilities\nZELLE PAYMENT TO K BOONE => Contract labor\nSERVICE FEE => Bank fees\nSECURE STOR => Rent\n"};
+const SAMPLE = {"checking":"Date,Description,Amount\n07/01/2026,SECURE STOR UNIT 14,-185.00\n07/02/2026,ONLINE TRANSFER FROM PERSONAL CHK ...8812,\"3,000.00\"\n07/05/2026,STATE FARM INSURANCE PREM,-412.00\n07/06/2026,SQUARE DEPOSIT 7Q2XK,\"1,642.50\"\n07/08/2026,ZELLE TRANSFER FROM M OKAFOR,240.00\n07/10/2026,MOBILE CHECK DEPOSIT,\"2,850.00\"\n07/12/2026,VERIZON WIRELESS AUTOPAY,-96.40\n07/13/2026,SQUARE DEPOSIT 7Q2XK,\"1,918.00\"\n07/15/2026,ONLINE TRANSFER TO SAVINGS ...2290,\"-4,000.00\"\n07/18/2026,ZELLE PAYMENT TO K BOONE,-640.00\n07/20/2026,SQUARE DEPOSIT 7Q2XK,\"1,587.25\"\n07/22/2026,ZELLE TRANSFER FROM BRIGHTWATER HOA,\"2,400.00\"\n07/24/2026,VISA ONLINE PAYMENT ...0932,\"-1,412.08\"\n07/27/2026,SQUARE DEPOSIT 7Q2XK,\"2,104.75\"\n07/28/2026,MONTHLY SERVICE FEE,-15.00\n07/31/2026,ONLINE TRANSFER TO PERSONAL CHK ...8812,\"-3,500.00\"\n07/31/2026,BALANCE FORWARD,\n08/01/2026,SECURE STOR UNIT 14,-185.00\n08/03/2026,SQUARE DEPOSIT 7Q2XK,\"1,733.00\"\n08/04/2026,ZELLE TRANSFER FROM T LINDQVIST,185.00\n08/05/2026,STATE FARM INSURANCE PREM,-412.00\n08/07/2026,MOBILE CHECK DEPOSIT,\"2,850.00\"\n08/09/2026,ATM WITHDRAWAL #0912 MAIN ST,-200.00\n08/10/2026,SQUARE DEPOSIT 7Q2XK,\"1,865.50\"\n08/12/2026,VERIZON WIRELESS AUTOPAY,-96.40\n08/15/2026,ZELLE PAYMENT TO K BOONE,-640.00\n08/17/2026,SQUARE DEPOSIT 7Q2XK,\"1,496.00\"\n08/20/2026,CHECK 1043,-850.00\n08/24/2026,SQUARE DEPOSIT 7Q2XK,\"2,012.25\"\n08/25/2026,VISA ONLINE PAYMENT ...0932,\"-1,866.31\"\n08/26/2026,ZELLE TRANSFER FROM CEDAR ROW APTS,\"3,600.00\"\n08/28/2026,MONTHLY SERVICE FEE,-15.00\n08/31/2026,SQUARE DEPOSIT 7Q2XK,\"1,778.50\"\n08/31/2026,ONLINE TRANSFER TO PERSONAL CHK ...8812,\"-3,500.00\"\n09/01/2026,SECURE STOR UNIT 14,-185.00\n09/05/2026,STATE FARM INSURANCE PREM,-412.00\n09/08/2026,SQUARE DEPOSIT 7Q2XK,\"1,689.75\"\n09/11/2026,MOBILE CHECK DEPOSIT,\"2,850.00\"\n09/12/2026,VERIZON WIRELESS AUTOPAY,-96.40\n09/14/2026,SQUARE DEPOSIT 7Q2XK,\"1,954.00\"\n09/14/2026,ONLINE TRANSFER FROM SAVINGS ...2290,\"1,500.00\"\n09/16/2026,ZELLE TRANSFER FROM R ABARA,390.00\n09/19/2026,ZELLE PAYMENT TO K BOONE,-640.00\n09/21/2026,SQUARE DEPOSIT 7Q2XK,\"1,571.25\"\n09/25/2026,VISA ONLINE PAYMENT ...0932,\"-2,204.77\"\n09/28/2026,SQUARE DEPOSIT 7Q2XK,\"1,830.25\"\n09/28/2026,MONTHLY SERVICE FEE,-15.00\n09/30/2026,ONLINE TRANSFER TO PERSONAL CHK ...8812,\"-3,500.00\"\n","savings":"Date,Description,Amount\n07/15/2026,ONLINE TRANSFER FROM CHK ...4417,4000.00\n09/12/2026,ONLINE TRANSFER TO CHK ...4417,-1500.00\n","visa":"Date,Description,Amount\n07/01/2026,GOOGLE *ADS 4471,150.00\n07/02/2026,ROUTEPRO SOFTWARE,49.00\n07/03/2026,SHELL OIL 57442,71.18\n07/09/2026,HOME DEPOT #4412,489.00\n07/09/2026,UNGER SUPPLY CO,214.60\n07/11/2026,CHEVRON 0091,64.02\n07/14/2026,BLUE HERON DINER,46.20\n07/16/2026,HOME DEPOT RETURN #4412,-34.97\n07/19/2026,SHELL OIL 57442,82.40\n07/21/2026,VISTAPRINT,64.99\n07/25/2026,PAYMENT THANK YOU,-1412.08\n07/29/2026,CHEVRON 0091,58.77\n08/01/2026,GOOGLE *ADS 4471,150.00\n08/02/2026,ROUTEPRO SOFTWARE,49.00\n08/06/2026,SHELL OIL 57442,77.35\n08/12/2026,PANERA BREAD #601,23.86\n08/14/2026,CHEVRON 0091,69.90\n08/19/2026,HOME DEPOT #4412,126.43\n08/22/2026,SHELL OIL 57442,88.14\n08/26/2026,PAYMENT THANK YOU,-1866.31\n08/27/2026,FORD COMMERCIAL SVC,\"1,284.50\"\n08/30/2026,CHEVRON 0091,61.26\n09/01/2026,GOOGLE *ADS 4471,150.00\n09/02/2026,ROUTEPRO SOFTWARE,49.00\n09/05/2026,SHELL OIL 57442,74.81\n09/09/2026,HOME DEPOT #4412,88.17\n09/13/2026,CHEVRON 0091,92.05\n09/17/2026,LUCKY 8 NOODLE,61.40\n09/22/2026,SHELL OIL 57442,66.48\n09/26/2026,PAYMENT THANK YOU,-2204.77\n09/29/2026,CHEVRON 0091,79.63\nPENDING,AMAZON MKTPLACE PMTS,27.99\n","rules":"# keyword => category   (the longest keyword that appears in a description wins)\nSQUARE DEPOSIT => Sales\nMOBILE CHECK DEPOSIT => Sales\nZELLE TRANSFER FROM => Sales\nFROM PERSONAL CHK => Owner deposit\nTO PERSONAL CHK => Owner draw\nSHELL OIL => Car and truck\nCHEVRON => Car and truck\nFORD COMMERCIAL => Repairs and maintenance\nHOME DEPOT => Supplies\nUNGER SUPPLY => Supplies\nGOOGLE *ADS => Advertising\nVISTAPRINT => Advertising\nROUTEPRO => Software and subscriptions\nDINER => Meals\nPANERA => Meals\nNOODLE => Meals\nSTATE FARM => Insurance\nVERIZON => Utilities\nZELLE PAYMENT TO K BOONE => Contract labor\nSERVICE FEE => Bank fees\nSECURE STOR => Rent\n","statements":{"note":"Highrung Window Cleaning (fictional) — statement balances for July 1 to September 30, 2026. Bank balances are money in the account; the card balance is the amount owed.","checking":{"open":"6,215.80","close":"24,185.44"},"savings":{"open":"12,000.00","close":"14,500.00"},"visa":{"open":"2,184.37","close":"548.38"}}};
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const money = c => BK.fmt(c);
@@ -336,9 +380,12 @@ $("accts").innerHTML = DEFAULT_ACCTS.map((a, i) => `
     <div class="chk" id="apw${i}"><input id="ap${i}" type="checkbox" checked><label for="ap${i}" style="margin:0">purchases show as positive numbers</label></div>
     <label for="at${i}">Paste the export, or pick the file</label><textarea id="at${i}" spellcheck="false" placeholder="Date,Description,Amount"></textarea>
     <input id="af${i}" type="file" accept=".csv,text/csv,text/plain" style="margin-top:6px;font-size:12.5px">
+    <div class="bal"><div><label for="so${i}">Statement opening balance<span id="sow${i}"></span></label><input id="so${i}" type="text" placeholder="optional" inputmode="decimal"></div>
+      <div><label for="sc${i}">Statement closing balance<span id="scw${i}"></span></label><input id="sc${i}" type="text" placeholder="optional" inputmode="decimal"></div></div>
   </div>`).join("");
 for (let i = 0; i < 3; i++) {
-  const sync = () => $("apw" + i).classList.toggle("hide", $("ak" + i).value !== "card");
+  const sync = () => { const card = $("ak" + i).value === "card"; $("apw" + i).classList.toggle("hide", !card);
+    $("sow" + i).textContent = $("scw" + i).textContent = card ? " (amount owed)" : ""; };
   $("ak" + i).addEventListener("change", sync); sync();
   $("af" + i).addEventListener("change", e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { $("at" + i).value = t; if (!$("an" + i).value.trim() || DEFAULT_ACCTS.some(a => a.name === $("an" + i).value)) $("an" + i).value = f.name.replace(/\.[^.]+$/, ""); }); });
 }
@@ -347,7 +394,8 @@ const intVal = id => { const v = Number($(id).value); return Number.isInteger(v)
 const pctShown = (id, d) => { const v = intVal(id); return v !== undefined && v >= 0 && v <= 100 ? v : d; };
 function accounts() {
   return [0, 1, 2].map(i => ({ name: $("an" + i).value.trim() || "Account " + (i + 1), kind: $("ak" + i).value,
-    purchasesPositive: $("ak" + i).value === "card" && $("ap" + i).checked, text: $("at" + i).value }));
+    purchasesPositive: $("ak" + i).value === "card" && $("ap" + i).checked, text: $("at" + i).value,
+    stmtOpen: $("so" + i).value, stmtClose: $("sc" + i).value }));
 }
 let LAST = null;
 function run() {
@@ -363,13 +411,20 @@ function render(R) {
   $("banner").textContent = R.recon.banner; $("banner").classList.toggle("hide", R.recon.trusted);
   const st = $("status");
   st.className = R.recon.final ? "final" : "open";
-  st.textContent = R.recon.final ? "FINAL — every row has a home. These books add up."
-    : `NOT FINAL — ${C.needsRows} row${C.needsRows === 1 ? "" : "s"} need${C.needsRows === 1 ? "s" : ""} a decision (${money(M.needsInC)} in, ${money(M.needsOutC)} out). The profit below leaves ${C.needsRows === 1 ? "it" : "them"} out.`;
+  const stBad = R.statements.filter(e => e.status === "off" || e.status === "unreadable")
+    .map(e => e.status === "off" ? `statement doesn't match: ${e.account} (off by ${money(Math.abs(e.diffC))})` : `statement balance unreadable: ${e.account}`);
+  const needTxt = `${C.needsRows} row${C.needsRows === 1 ? "" : "s"} need${C.needsRows === 1 ? "s" : ""} a decision (${money(M.needsInC)} in, ${money(M.needsOutC)} out). The profit below leaves ${C.needsRows === 1 ? "it" : "them"} out.`;
+  st.textContent = R.recon.final ? "FINAL — every row has a home. These books add up." + (R.recon.tiedOut ? ` Tied out to ${R.recon.statementsMatched} statement${R.recon.statementsMatched === 1 ? "" : "s"}.` : "")
+    : C.needsRows ? `NOT FINAL — ${needTxt}` + (stBad.length ? " Also: " + stBad.join("; ") + "." : "")
+    : `NOT FINAL — ${stBad.join("; ")}.`;
+  const noneAll = R.statements.every(e => e.status === "none");
+  $("stmtNote").textContent = noneAll ? "Not checked against your statements — add each account's opening and closing balance to tie out." : "";
+  $("stmtNote").classList.toggle("hide", !noneAll);
   $("warnings").innerHTML = R.warnings.map(w => `<li>⚠ ${esc(w)}</li>`).join(""); $("warnings").classList.toggle("hide", !R.warnings.length);
   $("t_sales").textContent = money(M.incomeC); $("t_sales_s").textContent = R.pnl[0] ? `${R.ledger.filter(r => r.category === "Sales").length} deposits` : "";
   $("t_exp").textContent = money(M.expensesC); $("t_exp_s").textContent = `${R.pnl.length - 1} categories`;
   $("t_profit").textContent = money(M.profitC); $("t_profit").classList.toggle("neg", M.profitC < 0);
-  $("t_profit_s").textContent = R.recon.final ? "sales minus business expenses" : "so far — decisions pending";
+  $("t_profit_s").textContent = R.recon.final ? "sales minus business expenses" : C.needsRows ? "so far — decisions pending" : "until every statement ties out";
   $("t_aside").textContent = money(M.setAsideC); $("t_aside_s").textContent = `${pctShown("setAside", 25)}% of ${money(M.deductibleProfitC)} (meals at ${pctShown("mealsPct", 50)}%)`;
   // needs
   const opts = `<option value="">— pick one —</option>` + BK.CATEGORIES.map(c => `<option>${esc(c)}</option>`).join("");
@@ -395,7 +450,7 @@ function render(R) {
   body += `<tr class="sub"><td colspan="${R.months.length + 1}">Profit for the set-aside (meals adjusted)</td><td class="n">${money(M.deductibleProfitC)}</td></tr>`;
   body += `<tr class="sub"><td colspan="${R.months.length + 1}">Set aside at ${pctShown("setAside", 25)}%</td><td class="n">${money(M.setAsideC)}</td></tr>`;
   $("pnl").querySelector("tbody").innerHTML = body;
-  $("pnlNote").textContent = R.recon.final ? "" : "(provisional until the decisions above are made)";
+  $("pnlNote").textContent = R.recon.final ? "" : C.needsRows ? "(provisional until the decisions above are made)" : "(provisional until every statement ties out)";
   // not profit
   const pairs = {}; R.ledger.filter(r => r.pairId).forEach(r => (pairs[r.pairId] = pairs[r.pairId] || []).push(r));
   const pl = Object.values(pairs).map(p => { const out = p.find(r => r.amountC < 0), inn = p.find(r => r.amountC > 0);
@@ -407,6 +462,14 @@ function render(R) {
   $("ruleprob").innerHTML = R.ruleProblems.map(r => `<li>Rule on line ${r.line} ignored (<code>${esc(r.text)}</code>): ${esc(r.reason)}</li>`).join("");
   $("accterr").innerHTML = R.accountErrors.map(r => `<li><b>${esc(r.account)}</b> was not read: ${esc(r.error)}</li>`).join("");
   $("probNone").classList.toggle("hide", !!(R.refused.length + R.ruleProblems.length + R.accountErrors.length));
+  // statements
+  $("stmts").innerHTML = R.statements.map(e => {
+    const cls = e.status === "matched" ? "ok" : (e.status === "off" || e.status === "unreadable") ? "bad" : "dim";
+    const nums = e.expectedC === null ? `file total ${money(e.fileC)}` :
+      `opening ${money(e.openingC)} ${e.kind === "card" ? "−" : "+"} file ${money(e.fileC)} = ${money(e.expectedC)} · statement closing ${money(e.closingC)}`;
+    return `<li><b>${esc(e.account)}</b>${e.kind === "card" ? " (card — balances are amount owed)" : ""}: <span class="${cls}">${esc(e.note)}</span><br><span class="nums">${nums}</span></li>`;
+  }).join("") + `<li class="nums">file totals by account add up to every row added together, ${money(M.sumAllC)}: ${R.recon.fileTotalsTie ? "<span class='ok'>TIES ✓</span>" : "<span class='bad'>DOES NOT TIE ✗</span>"}</li>`;
+  $("dlStmt").classList.toggle("hide", noneAll);
   // recon
   const tick = ok => ok ? "<span class='ok'>TIES ✓</span>" : "<span class='bad'>DOES NOT TIE ✗</span>";
   $("recon").innerHTML =
@@ -425,6 +488,7 @@ $("run").onclick = () => { window.__done = false; run(); };
 $("loadSample").onclick = () => {
   const names = ["Business Checking ...4417", "Business Savings ...2290", "Business Visa ...0932"], kinds = ["bank", "bank", "card"];
   [SAMPLE.checking, SAMPLE.savings, SAMPLE.visa].forEach((t, i) => { $("an" + i).value = names[i]; $("ak" + i).value = kinds[i]; $("ap" + i).checked = true; $("at" + i).value = t; $("ak" + i).dispatchEvent(new Event("change")); });
+  [SAMPLE.statements.checking, SAMPLE.statements.savings, SAMPLE.statements.visa].forEach((b, i) => { $("so" + i).value = b.open; $("sc" + i).value = b.close; });
   $("rules").value = SAMPLE.rules; $("sampleNote").classList.remove("hide"); $("pairDays").value = 3; $("mealsPct").value = 50; $("setAside").value = 25;
   window.__done = false; run();
 };
@@ -436,7 +500,18 @@ $("dl").onclick = () => {
   a.href = URL.createObjectURL(new Blob([lines.join("\n") + "\n"], { type: "text/csv" }));
   a.download = "categorized_books.csv"; document.body.appendChild(a); a.click(); a.remove();
 };
+$("dlStmt").onclick = () => {
+  if (!LAST) return;
+  const q = s => /[",\n]/.test(s) ? '"' + String(s).replace(/"/g, '""') + '"' : s;
+  const c2 = v => v === null ? "" : (v / 100).toFixed(2);
+  const lines = ["Account,Type,Statement opening,File total,Expected closing,Statement closing,Difference,Result"]
+    .concat(LAST.statements.map(e => [q(e.account), e.kind, c2(e.openingC), c2(e.fileC), c2(e.expectedC), c2(e.closingC), c2(e.diffC), q(e.note)].join(",")));
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([lines.join("\n") + "\n"], { type: "text/csv" }));
+  a.download = "statement_check.csv"; document.body.appendChild(a); a.click(); a.remove();
+};
 ["pairDays", "mealsPct", "setAside"].forEach(id => $(id).addEventListener("change", () => { if (LAST) run(); }));
 for (let i = 0; i < 3; i++) $("ap" + i).addEventListener("change", () => { if (LAST) run(); });
+for (let i = 0; i < 3; i++) ["so", "sc"].forEach(k => $(k + i).addEventListener("change", () => { if (LAST) run(); }));
 window.__loaded = true;
 </script></body></html>
