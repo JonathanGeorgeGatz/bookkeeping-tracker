@@ -2,8 +2,8 @@ THE BOOKKEEPING TRACKER — free giveaway from the Build It With AI channel (Epi
 
 USE THIS ONE:
   index.html          — THE FINISHED, TESTED TOOL. Open it in any browser (works offline).
-                        Click "Load the sample business" to try it, or paste/pick your
-                        own bank and card CSV exports (Date, Description, Amount), tick
+                        Press "Try the sample business" to try it, or drop in (or paste)
+                        your own bank and card CSV exports (Date, Description, Amount), tick
                         "purchases show as positive numbers" if your card export does
                         that, write your rules, press "Do the books".
                         NEW in v1.1: type each account's statement opening and closing
@@ -16,7 +16,7 @@ SAMPLE BUSINESS (entirely fictional — Highrung Window Cleaning, July–Septemb
   rules.txt           — the sample rules. Two rows are deliberately left without a rule,
                         so you can see the "Needs a decision" list and the NOT FINAL banner.
   statements.txt      — v1.1: the sample's statement opening/closing balances (the
-                        "Load the sample business" button fills them in for you).
+                        "Try the sample business" button fills them in for you).
 
 THE SECOND OPINION:
   checker.py          — the independent Python implementation of the same written rules.
@@ -54,7 +54,7 @@ v1.1 CHANGELOG (November 14, 2026) — the statement tie-out
     every account matches and nothing is waiting on a decision: "FINAL ... Tied out to N
     statements." A "Download the statement check" button gives you the tie-out as a CSV.
   - With no balances entered, everything works exactly as it did in the episode.
-  30-second demo: click "Load the sample business", make the two decisions (ATM → Owner draw,
+  30-second demo: press "Try the sample business", make the two decisions (ATM → Owner draw,
   CHECK 1043 → Contract labor) — the page says FINAL, tied out to 3 statements. Now delete one
   customer payment row from the checking export (ZELLE TRANSFER FROM CEDAR ROW APTS, $3,600.00)
   and press "Do the books": checking goes off by exactly $3,600.00 ("the statement shows

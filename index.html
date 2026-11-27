@@ -1,110 +1,305 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>The Bookkeeping Tracker</title>
+<meta name="description" content="Free, offline bookkeeping tracker: drop in bank and card exports, get categorized books, a profit &amp; loss, a tax set-aside and a statement tie-out.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23f4f1ea'/%3E%3Crect x='4' y='34' width='26' height='26' fill='%231f4e9e'/%3E%3Ccircle cx='44' cy='20' r='16' fill='%23d7301f'/%3E%3Cpath d='M34 60 L60 60 L60 34 Z' fill='%23111'/%3E%3Ccircle cx='17' cy='47' r='6' fill='%23f2b705'/%3E%3C/svg%3E">
+<!-- IDENTITY: "Bauhaus Geometric" — primary red/blue + black on off-white, circles/half-circles/triangles, square blocks, geometric sans, lowercase headings. (11-27 identity rule) -->
 <style>
-:root{--bg:#FAF8F2;--panel:#FFFFFF;--ink:#1F2328;--dim:#5F6670;--line:#E3DFD3;--acc:#5B3FA8;--acc2:#66751F;--warn:#B3362B;--ok:#2F7D4F;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-.wrap{max-width:1180px;margin:0 auto;padding:26px 18px 60px}
-h1{font-size:28px;margin:0 0 4px}h1 small{display:block;font-size:15px;font-weight:400;color:var(--dim);margin-top:4px}
-.privacy{display:inline-block;margin:10px 0 18px;padding:4px 10px;border-radius:999px;background:#5B3FA814;color:var(--acc);font-size:13px}
-h2{font-size:16px;margin:22px 0 10px}
-.accts{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-.box,.sec{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
-.box label{display:block;font-size:12.5px;color:var(--dim);margin:6px 0 3px}
-input[type=text],input[type=number],select,textarea{width:100%;font:13.5px var(--mono);border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:#FFFEFB;color:var(--ink)}
-textarea{min-height:120px;resize:vertical}
-#rules{min-height:170px}
-.chk{display:flex;gap:6px;align-items:center;font-size:13px;margin-top:6px}.chk input{width:auto}
-.set{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:14px;align-items:start}
-.set .box>label:first-child{margin-top:0}
-.hint{font-size:12.5px;color:var(--dim);margin-top:6px}
-.row{display:flex;gap:10px;align-items:center;margin:18px 0}
-button{font:600 14.5px system-ui,sans-serif;border:0;border-radius:9px;padding:10px 16px;cursor:pointer;background:var(--acc);color:#fff}
-button.sec2{background:#fff;color:var(--acc);border:1px solid var(--acc)}
-button.small{padding:5px 10px;font-size:12.5px}
-#error{color:var(--warn);font-weight:600}
+:root{
+  --bg:#f4f1ea; --surface:#fbfaf6; --surface-2:#ece8de; --ink:#111111; --mute:#45433f; --dim:#76716a; --line:#111111; --hair:#d6d0c3;
+  --red:#d7301f; --red-ink:#b3261a; --blue:#1f4e9e; --blue-ink:#1f4e9e; --yellow:#f2b705; --good:#1d7a45; --good-bg:#e3efe6; --bad-bg:#f8e1dd; --warn:#9a5a00; --warn-bg:#f6ead2;
+  --btn-ink:#ffffff;
+  --k0:#1f4e9e;--k1:#111111;--k2:#8a8f99;--k3:#9db3d9;--k4:#0f2b5c;--k5:#6b6b6b;--k6:#c7c2b6;--k7:#4a6fb5;--k8:#2c2c2c;--k9:#7d97c7;--k10:#a39d90;--k11:#55607a;--k12:#b9c6dc;--k13:#3d3d3d;--k14:#d4cfc4;
+  --f:Futura,"Futura PT","Century Gothic","URW Gothic","Avenir Next",Avenir,"Segoe UI",system-ui,-apple-system,sans-serif;
+  --b:"Avenir Next",Avenir,"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+  --m:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){
+  --bg:#0c0c0c; --surface:#161616; --surface-2:#1f1f1f; --ink:#f4f1ea; --mute:#cfc9bd; --dim:#8f8a80; --line:#f4f1ea; --hair:#333130;
+  --red:#ff5240; --red-ink:#ff7a6b; --blue:#4f7fd6; --blue-ink:#8db0ff; --good:#4cc37d; --good-bg:#10261a; --bad-bg:#2e1411; --warn:#f0b04f; --warn-bg:#2b200e;
+  --btn-ink:#0c0c0c;--k0:#4f7fd6;--k1:#f4f1ea;--k2:#8a8f99;--k3:#9db3d9;--k4:#2f5fb8;--k5:#6b6b6b;--k6:#c7c2b6;--k7:#7d97c7;--k8:#b0aca3;--k9:#5b6f96;--k10:#a39d90;--k11:#8892ad;--k12:#d7deea;--k13:#58585a;--k14:#e8e4da;}}
+:root[data-theme=dark]{
+  --bg:#0c0c0c; --surface:#161616; --surface-2:#1f1f1f; --ink:#f4f1ea; --mute:#cfc9bd; --dim:#8f8a80; --line:#f4f1ea; --hair:#333130;
+  --red:#ff5240; --red-ink:#ff7a6b; --blue:#4f7fd6; --blue-ink:#8db0ff; --good:#4cc37d; --good-bg:#10261a; --bad-bg:#2e1411; --warn:#f0b04f; --warn-bg:#2b200e;
+  --btn-ink:#0c0c0c;--k0:#4f7fd6;--k1:#f4f1ea;--k2:#8a8f99;--k3:#9db3d9;--k4:#2f5fb8;--k5:#6b6b6b;--k6:#c7c2b6;--k7:#7d97c7;--k8:#b0aca3;--k9:#5b6f96;--k10:#a39d90;--k11:#8892ad;--k12:#d7deea;--k13:#58585a;--k14:#e8e4da;}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--b);-webkit-font-smoothing:antialiased}
+a{color:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding:0 16px}
+@media(min-width:760px){.wrap{padding:0 28px}}
 .hide{display:none!important}
-#banner{background:var(--warn);color:#fff;font-weight:800;padding:12px 16px;border-radius:10px;margin-bottom:12px}
-#status{font-weight:800;padding:10px 14px;border-radius:10px;margin-bottom:12px}
-#status.final{background:#2F7D4F14;color:var(--ok);border:1px solid #2F7D4F55}
-#status.open{background:#B3362B10;color:var(--warn);border:1px solid #B3362B55}
-.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
-.tile{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
-.tile .k{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--dim)}
-.tile .v{font:700 24px var(--mono);margin-top:2px}.tile .s{font-size:12.5px;color:var(--dim)}
-.sec{margin-bottom:14px}.sec h3{font-size:15px;margin:0 0 10px}.sec h3 .note{font-weight:400;color:var(--dim);font-size:13px;margin-left:6px}
-table{width:100%;border-collapse:collapse;font-size:14px}
-th{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim);text-align:left;padding:5px 8px;border-bottom:2px solid var(--line)}
-td{padding:6px 8px;border-top:1px solid #EEEBE1;font-variant-numeric:tabular-nums}
-td.n,th.n{text-align:right;font-family:var(--mono)}
-tr.inc td{font-weight:700;color:var(--acc2)}tr.tot td{font-weight:800;border-top:2px solid var(--ink)}
-tr.sub td{color:var(--dim);font-size:13px}
-.neg{color:var(--warn)}
-#warnings li,#refused li,#ruleprob li,#accterr li{margin:4px 0}
-#warnings{color:var(--warn);font-weight:600}
-#recon{font:13.5px/1.8 var(--mono)}#recon .ok{color:var(--ok);font-weight:700}#recon .bad{color:var(--warn);font-weight:700}
-.tag{display:inline-block;font-size:11.5px;padding:1px 7px;border-radius:999px;background:#EEEBE1;color:var(--dim)}
-.tag.need{background:#B3362B18;color:var(--warn);font-weight:700}.tag.pair{background:#5B3FA818;color:var(--acc)}.tag.own{background:#66751F1F;color:var(--acc2)}
-#ledgerWrap{max-height:420px;overflow:auto}
-.bal{display:grid;grid-template-columns:1fr 1fr;gap:8px}.bal label{margin-top:8px}
+/* bar */
+.bar{border-bottom:3px solid var(--line);background:var(--bg);position:sticky;top:0;z-index:10}
+.bar .wrap{display:flex;align-items:center;gap:14px;height:58px}
+.logo{flex:none;width:34px;height:34px}
+.bar b{font:700 17px var(--f);letter-spacing:-.01em;white-space:nowrap;text-transform:lowercase}
+.pill{font:600 12px var(--b);border:2px solid var(--line);padding:3px 10px;border-radius:999px;white-space:nowrap}
+.pill:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--good);margin-right:7px;vertical-align:0}
+.sp{flex:1}
+.lnk{font:700 14px var(--f);text-decoration:none;text-transform:lowercase;white-space:nowrap}
+.lnk:hover{text-decoration:underline;text-decoration-thickness:3px;text-decoration-color:var(--red)}
+.tbtn{appearance:none;width:36px;height:36px;border-radius:50%;border:2px solid var(--line);background:transparent;color:var(--ink);font:700 15px var(--b);cursor:pointer}
+@media(max-width:640px){.hide-s{display:none}}
+/* hero */
+.hero{display:grid;gap:28px;align-items:center;padding:40px 0 34px;border-bottom:3px solid var(--line)}
+@media(min-width:900px){.hero{grid-template-columns:1.25fr 1fr}}
+.eyebrow{font:700 12.5px var(--f);letter-spacing:.16em;text-transform:uppercase;display:flex;align-items:center;gap:10px}
+.eyebrow i{display:inline-block;width:12px;height:12px;background:var(--red);border-radius:50%}
+h1{font:800 clamp(36px,6vw,66px)/.98 var(--f);letter-spacing:-.04em;margin:14px 0 16px;text-transform:lowercase}
+h1 span.r{color:var(--red)} h1 span.b{color:var(--blue-ink)}
+.sub{font-size:17px;color:var(--mute);max-width:56ch;margin:0}
+.comp{width:100%;max-width:440px;justify-self:center;aspect-ratio:1/1;display:block}
+.comp .ink{fill:var(--ink)} .comp .stroke{stroke:var(--ink)}
+/* steps */
+.step{display:flex;align-items:center;gap:14px;margin:34px 0 14px}
+.step .shape{flex:none;width:34px;height:34px;display:grid;place-items:center;font:800 15px var(--f);color:#fff}
+.step .s1{background:var(--red);border-radius:50%}
+.step .s2{background:var(--blue)}
+.step .s3{width:0;height:0;border-left:18px solid transparent;border-right:18px solid transparent;border-bottom:32px solid var(--ink)}
+.step h2{margin:0;font:800 24px var(--f);letter-spacing:-.02em;text-transform:lowercase}
+.step p{margin:0 0 0 auto;color:var(--dim);font-size:13.5px;max-width:46ch;text-align:right}
+@media(max-width:700px){.step{flex-wrap:wrap}.step p{margin:0;text-align:left;width:100%}}
+/* blocks */
+.block{background:var(--surface);border:3px solid var(--line)}
+.accts{display:grid;gap:0;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.accts{grid-template-columns:repeat(3,minmax(0,1fr))}.accts .acct+.acct{border-left:0}}
+@media(max-width:899px){.accts .acct+.acct{border-top:0}}
+.acct{padding:16px 16px 18px;position:relative}
+.acct .mk{position:absolute;top:-3px;right:-3px;width:44px;height:44px}
+.acct .mk0{background:var(--red);border-radius:0 0 0 100%}
+.acct .mk1{background:var(--blue)}
+.acct .mk2{background:linear-gradient(225deg,var(--ink) 50%,transparent 50%)}
+label,.lbl{display:block;font:700 11.5px var(--f);letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin:10px 0 4px}
+.acct label:first-child{margin-top:0}
+input[type=text],input[type=number],select,textarea{width:100%;font:14px var(--m);border:2px solid var(--line);border-radius:0;padding:7px 9px;background:var(--bg);color:var(--ink)}
+input[type=text]#an0,input[type=text]#an1,input[type=text]#an2{font:700 16px var(--f);border-width:0 0 2px;padding:4px 0;background:transparent;width:calc(100% - 46px)}
+input:focus,select:focus,textarea:focus{outline:3px solid var(--blue);outline-offset:1px}
+textarea{min-height:110px;resize:vertical}
+#rules{min-height:230px;background:var(--surface)}
+.chk{display:flex;gap:8px;align-items:center;font-size:13px;margin-top:8px}.chk input{width:18px;height:18px;accent-color:var(--blue)}
+.chk label{all:unset;font-size:13px;color:var(--mute);cursor:pointer}
+.drop{position:relative;display:flex;align-items:center;gap:12px;margin:12px 0 0;font:inherit;text-transform:none;letter-spacing:0;color:var(--ink);padding:14px;border:2px dashed var(--line);cursor:pointer;background:var(--bg);transition:background .15s}
+.drop:hover,.drop.over{background:var(--surface-2)}
+.drop.loaded{border-style:solid;border-color:var(--good)}
+.drop .dzi{flex:none;width:34px;height:34px;border-radius:50%;background:var(--blue);display:grid;place-items:center;color:#fff;font:800 18px var(--f)}
+.drop.loaded .dzi{background:var(--good)}
+.drop strong{display:block;font:700 14.5px var(--f);text-transform:lowercase}
+.drop small{display:block;color:var(--dim);font-size:12.5px}
+.drop .st{display:block;color:var(--good);font:700 12.5px var(--b);margin-top:2px}
+.drop .st:empty{display:none}
+.drop input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.drop:focus-within{outline:3px solid var(--blue);outline-offset:2px}
+details.paste{margin:8px 0 6px}
+details.paste summary{cursor:pointer;margin-top:2px;font:700 12.5px var(--f);text-transform:lowercase;color:var(--mute);list-style:none}
+details.paste summary::-webkit-details-marker{display:none}
+details.paste summary:before{content:"+ "}
+details.paste[open] summary:before{content:"– "}
+details.paste textarea{margin-top:6px}
+.bal{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.set{display:grid;gap:0;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.set{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}.set .dials{border-left:0}}
+@media(max-width:899px){.set .dials{border-top:0}}
+.set .rulesbox{padding:16px}
+.dials{display:grid;grid-template-rows:repeat(3,auto)}
+.dial{padding:14px 16px;border-bottom:3px solid var(--line);display:grid;grid-template-columns:1fr 90px;gap:4px 14px;align-items:center}
+.dial:last-child{border-bottom:0}
+.dial label{margin:0;color:var(--ink)}
+.dial input{text-align:right;font:700 18px var(--f)}
+.dial .hint{grid-column:1/-1}
+.hint{font-size:12.5px;color:var(--dim);margin-top:6px}
+#catlist{font-size:12px}
+.actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:20px 0 0}
+.btn{appearance:none;border:3px solid var(--line);border-radius:0;padding:12px 20px;font:800 15px var(--f);letter-spacing:.01em;text-transform:lowercase;cursor:pointer;background:var(--surface);color:var(--ink);transition:transform .08s}
+.btn:hover{transform:translate(-2px,-2px);box-shadow:4px 4px 0 var(--line)}
+.btn.blue{background:var(--blue);color:#fff;border-color:var(--blue)}
+.btn.red{background:var(--red);color:#fff;border-color:var(--red)}
+.btn.round{border-radius:999px}
+.btn.small{padding:6px 12px;font-size:13px;border-width:2px}
+#error{color:var(--red-ink);font-weight:700}
+#sampleNote{margin:0}
+/* results */
+#results{margin-top:34px;border-top:3px solid var(--line);padding-top:26px}
+#banner{display:flex;align-items:center;gap:14px;background:var(--red);color:#fff;font:800 18px var(--f);padding:16px 18px;margin-bottom:12px;letter-spacing:.01em}
+#banner:before{content:"";flex:none;width:0;height:0;border-left:14px solid transparent;border-right:14px solid transparent;border-bottom:24px solid #fff}
+#status{display:flex;align-items:center;gap:14px;font:800 16.5px/1.35 var(--f);padding:16px 18px;margin-bottom:12px;border:3px solid}
+#status:before{content:"";flex:none;width:30px;height:30px;border-radius:50%}
+#status.final{background:var(--good-bg);color:var(--good);border-color:var(--good)}
+#status.final:before{background:var(--good)}
+#status.open{background:var(--bad-bg);color:var(--red-ink);border-color:var(--red)}
+#status.open:before{background:var(--red);border-radius:0}
 #stmtNote{font-size:13px;color:var(--dim);margin:-4px 0 12px 2px}
-#stmts li{margin:4px 0}#stmts .ok{color:var(--ok);font-weight:700}#stmts .bad{color:var(--warn);font-weight:700}#stmts .dim{color:var(--dim)}
-#stmts .nums{font:12.5px var(--mono);color:var(--dim)}
-footer{margin-top:30px;font-size:12.5px;color:var(--dim)}
-@media (max-width:900px){.accts,.set,.tiles{grid-template-columns:1fr}}
-</style></head><body><div class="wrap">
-<h1>The Bookkeeping Tracker<small>Drop in your bank and card exports. Get categorized books, a profit &amp; loss, and a tax set-aside — with every row accounted for.</small></h1>
-<div class="privacy">Everything runs in this file, in your browser. Nothing is uploaded anywhere.</div>
+#warnings{color:var(--red-ink);font-weight:700;margin:0 0 12px;padding-left:20px}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:3px solid var(--line);margin:18px 0 0}
+@media(min-width:900px){.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.tile{position:relative;padding:18px 18px 16px;background:var(--surface);border-right:3px solid var(--line);border-bottom:3px solid var(--line);min-width:0;overflow:hidden}
+@media(min-width:900px){.tile{border-bottom:0}.tile:last-child{border-right:0}}
+@media(max-width:899px){.tile:nth-child(2n){border-right:0}.tile:nth-child(n+3){border-bottom:0}}
+.tile:after{content:"";position:absolute;right:-16px;top:-16px;width:46px;height:46px}
+.tile:nth-child(1):after{background:var(--red);border-radius:50%}
+.tile:nth-child(2):after{background:var(--blue)}
+.tile:nth-child(3):after{background:linear-gradient(225deg,var(--ink) 50%,transparent 50%);right:0;top:0;width:34px;height:34px}
+.tile:nth-child(4):after{background:var(--blue);border-radius:50%;box-shadow:inset 0 0 0 12px var(--blue),inset 0 0 0 30px var(--yellow)}
+.tile .k{font:700 11.5px var(--f);letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.tile .v{font:800 clamp(23px,2.9vw,32px) var(--f);letter-spacing:-.03em;margin-top:6px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.tile .s{font-size:12.5px;color:var(--mute)}
+.neg{color:var(--red-ink)}
+.sec{margin-top:30px}
+.sec>h3{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;margin:0 0 10px;font:800 21px var(--f);letter-spacing:-.02em;text-transform:lowercase;border-bottom:3px solid var(--line);padding-bottom:8px}
+.sec>h3 .note{font:500 13px var(--b);text-transform:none;letter-spacing:0;color:var(--dim)}
+.sec>h3 .btn{margin-left:auto}
+.panel{background:var(--surface);border:3px solid var(--line);padding:14px 16px}
+.tbl{overflow-x:auto;background:var(--surface);border:3px solid var(--line)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font:700 11px var(--f);text-transform:uppercase;letter-spacing:.1em;color:var(--dim);text-align:left;padding:10px 12px;border-bottom:3px solid var(--line);white-space:nowrap}
+td{padding:8px 12px;border-top:1px solid var(--hair);font-variant-numeric:tabular-nums;vertical-align:middle}
+#ledger td:nth-child(1),#needs td:nth-child(1),#ledger td:nth-child(2),#needs td:nth-child(2){white-space:nowrap}
+td.n,th.n{text-align:right;font-family:var(--m);white-space:nowrap}
+tr.inc td{font-weight:800;color:var(--blue-ink)}
+tr.tot td{font-weight:800;border-top:3px solid var(--line)}
+tr.sub td{color:var(--dim);font-size:13px}
+#needs select{min-width:170px;font-size:13px;padding:5px 7px}
+#needs button{appearance:none;border:2px solid var(--line);border-radius:0;background:var(--blue);color:#fff;font:800 12.5px var(--f);text-transform:lowercase;padding:6px 12px;cursor:pointer;white-space:nowrap}
+#needs button:hover{background:var(--red);border-color:var(--red)}
+#ledgerWrap{max-height:440px;overflow:auto;background:var(--surface);border:3px solid var(--line)}
+#ledger th{position:sticky;top:0;background:var(--surface)}
+.tag{display:inline-flex;align-items:center;gap:6px;font:700 12px var(--f);white-space:nowrap}
+.tag:before{content:"";width:10px;height:10px;background:var(--dim)}
+.tag.need{color:var(--red-ink)}.tag.need:before{background:var(--red);clip-path:polygon(50% 0,100% 100%,0 100%)}
+.tag.pair{color:var(--blue-ink)}.tag.pair:before{background:var(--blue);border-radius:50%}
+.tag.own:before{background:var(--ink);border-radius:50% 50% 0 0}
+ul.plain{list-style:none;margin:0;padding:0}
+#refused,#ruleprob,#accterr,#stmts{list-style:none;margin:0;padding:0}
+#refused li,#ruleprob li,#accterr li{padding:8px 0 8px 22px;border-bottom:1px solid var(--hair);position:relative}
+#refused li:before,#ruleprob li:before,#accterr li:before{content:"";position:absolute;left:0;top:14px;width:10px;height:10px;background:var(--red)}
+#stmts li{padding:10px 0;border-bottom:1px solid var(--hair)}
+#stmts li:last-child{border-bottom:0}
+#stmts .ok{color:var(--good);font-weight:800}#stmts .bad{color:var(--red-ink);font-weight:800}#stmts .dim{color:var(--dim)}
+#stmts .nums,#recon{font:12.5px/1.8 var(--m);color:var(--mute)}
+#recon{white-space:normal;overflow-x:auto}
+#recon .ok{color:var(--good);font-weight:700}#recon .bad{color:var(--red-ink);font-weight:700}
+#notprofit ul{list-style:none;padding:0;margin:8px 0 0}
+#notprofit li{padding:6px 0;border-bottom:1px solid var(--hair)}
+code{font:12.5px var(--m)}
+/* signature: geometric income vs expense blocks */
+.bh{background:var(--surface);border:3px solid var(--line);padding:18px 18px 14px}
+.bh-grid{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:18px;align-items:end;height:270px;border-bottom:3px solid var(--line);padding:0 4px}
+.bh-group{display:flex;flex-direction:column;height:100%;justify-content:flex-end;min-width:0}
+.bh-cols{display:flex;gap:6px;align-items:flex-end;height:100%;position:relative}
+.bh-col{flex:1;display:flex;flex-direction:column-reverse;min-width:0;position:relative}
+.bh-col i{display:block;width:100%}
+.bh-col.sales i{background:var(--red)}
+.bh-col .profit{border:3px dashed var(--ink);border-bottom:0;background:transparent!important}
+.bh-col .over{background:repeating-linear-gradient(135deg,var(--red) 0 6px,transparent 6px 12px)!important;border:2px solid var(--red)}
+.bh-pl{font:800 13px var(--f);text-align:center;margin-top:4px;white-space:nowrap}
+.bh-dot{position:absolute;left:50%;transform:translate(-50%,-50%);width:16px;height:16px;border-radius:50%;background:var(--yellow);box-shadow:0 0 0 3px var(--ink)}
+.bh-labels{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:18px;padding:8px 4px 0}
+.bh-labels div{font:800 13px var(--f);text-transform:lowercase;text-align:center}
+.bh-labels small{display:block;font:500 12px var(--b);color:var(--dim);text-transform:none}
+.bh-legend{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:14px;font-size:12.5px;color:var(--mute)}
+.bh-legend span{display:inline-flex;align-items:center;gap:7px}
+.bh-legend s{display:inline-block;width:12px;height:12px;text-decoration:none}
+.bh-legend s.c{border-radius:50%}
+.bh-legend s.t{clip-path:polygon(50% 0,100% 100%,0 100%)}
+.bh-legend s.p{border:2px dashed var(--ink);background:transparent!important}
+@media(max-width:560px){.bh-grid{height:210px;gap:10px}.bh-labels{gap:10px}.bh-pl{font-size:11.5px}}
+/* audit chips */
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.chip{display:inline-flex;align-items:center;gap:8px;font:700 12.5px var(--f);text-transform:lowercase;padding:6px 12px;border:2px solid var(--line)}
+.chip.ok{border-color:var(--good);color:var(--good)} .chip.up{color:var(--red-ink);border-color:var(--red)}
+footer{margin-top:44px;border-top:3px solid var(--line);padding:22px 0 50px;display:grid;gap:8px;font-size:13px;color:var(--dim)}
+footer a{color:var(--mute)}
+.fade{animation:fade .35s ease both}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.btn:hover{transform:none}}
+@media print{.bar,.hero .comp,.intake,.actions,footer a,.btn{display:none!important} body{background:#fff;color:#000} #results{border-top:0;margin-top:0} #ledgerWrap{max-height:none}}
+</style></head><body>
+<header class="bar"><div class="wrap">
+  <svg class="logo" viewBox="0 0 34 34" aria-hidden="true"><rect x="0" y="16" width="18" height="18" fill="#1f4e9e"/><circle cx="23" cy="11" r="11" fill="#d7301f"/><path d="M16 34 L34 34 L34 16 Z" class="ink" style="fill:var(--ink)"/><circle cx="9" cy="25" r="4" fill="#f2b705"/></svg>
+  <b>the bookkeeping tracker</b><span class="pill hide-s">runs offline · files stay on your computer</span>
+  <span class="sp"></span>
+  <a class="lnk hide-s" href="https://jonathangeorgegatz.github.io/tools/" target="_blank" rel="noopener">more free tools</a>
+  <button class="tbtn" id="theme" aria-label="Toggle dark mode">◐</button>
+</div></header>
+<main class="wrap">
+<section class="hero">
+  <div>
+    <div class="eyebrow"><i></i>Build It With AI · Episode 20 · free tool</div>
+    <h1>every row in <span class="r">its box.</span> books that <span class="b">add up.</span></h1>
+    <p class="sub">Drop in your bank and card exports. Get categorized books, a profit &amp; loss, and a tax set-aside — with every row accounted for and every account tied out to its statement. Nothing is uploaded anywhere.</p>
+  </div>
+  <svg class="comp" viewBox="0 0 400 400" role="img" aria-label="Geometric composition">
+    <rect x="0" y="0" width="400" height="400" fill="none"/>
+    <rect x="24" y="196" width="180" height="180" fill="#1f4e9e"/>
+    <circle cx="114" cy="286" r="46" fill="#f2b705"/>
+    <circle cx="270" cy="128" r="104" fill="#d7301f"/>
+    <path d="M204 376 L376 376 L376 204 Z" style="fill:var(--ink)"/>
+    <path d="M24 176 A90 90 0 0 1 204 176 Z" style="fill:var(--ink)"/>
+    <line x1="24" y1="24" x2="166" y2="24" class="stroke" stroke-width="6" style="stroke:var(--ink)"/>
+    <line x1="24" y1="44" x2="120" y2="44" stroke="#d7301f" stroke-width="6"/>
+    <rect x="296" y="292" width="40" height="40" style="fill:var(--bg)"/>
+  </svg>
+</section>
 
-<h2>1 · Your accounts (the CSV each bank lets you download)</h2>
-<div class="accts" id="accts"></div>
+<section class="intake">
+  <div class="step"><span class="shape s1">1</span><h2>your accounts</h2><p>The CSV each bank or card lets you download — Date, Description, Amount.</p></div>
+  <div class="accts" id="accts"></div>
 
-<h2>2 · Your rules and settings</h2>
-<div class="set">
-  <div class="box"><label for="rules">Rules — one per line: <b>keyword =&gt; Category</b>. The longest keyword found in a description wins.</label>
-    <textarea id="rules" spellcheck="false"></textarea>
-    <div class="hint" id="catlist"></div></div>
-  <div class="box"><label for="pairDays">Match transfers within (days)</label><input id="pairDays" type="number" min="0" max="30" value="3">
-    <div class="hint">Money leaving one of your accounts and arriving in another, same amount, this many days apart or less, is a transfer — not income, not an expense.</div></div>
-  <div class="box"><label for="mealsPct">Meals count at (%)</label><input id="mealsPct" type="number" min="0" max="100" value="50">
-    <div class="hint">Business meals are generally deductible at 50%. Change it if your accountant says otherwise.</div></div>
-  <div class="box"><label for="setAside">Set aside for tax (%)</label><input id="setAside" type="number" min="0" max="100" value="25">
-    <div class="hint">Your number, not ours. Ask your accountant what percentage fits you.</div></div>
-</div>
-<div class="row">
-  <button id="run">Do the books</button>
-  <button id="loadSample" class="sec2">Load the sample business</button>
+  <div class="step"><span class="shape s2">2</span><h2>your rules and settings</h2><p>Your categories, your percentages. The longest keyword found in a description wins.</p></div>
+  <div class="set">
+    <div class="block rulesbox"><label for="rules">Rules — one per line: <b>keyword =&gt; Category</b></label>
+      <textarea id="rules" spellcheck="false"></textarea>
+      <div class="hint" id="catlist"></div></div>
+    <div class="block dials">
+      <div class="dial"><label for="pairDays">Match transfers within (days)</label><input id="pairDays" type="number" min="0" max="30" value="3">
+        <div class="hint">Money leaving one of your accounts and arriving in another, same amount, this many days apart or less, is a transfer — not income, not an expense.</div></div>
+      <div class="dial"><label for="mealsPct">Meals count at (%)</label><input id="mealsPct" type="number" min="0" max="100" value="50">
+        <div class="hint">Business meals are generally deductible at 50%. Change it if your accountant says otherwise.</div></div>
+      <div class="dial"><label for="setAside">Set aside for tax (%)</label><input id="setAside" type="number" min="0" max="100" value="25">
+        <div class="hint">Your number, not ours. Ask your accountant what percentage fits you.</div></div>
+    </div>
+  </div>
+</section>
+<div class="actions">
+  <button id="run" class="btn blue">do the books</button>
+  <button id="loadSample" class="btn red round">try the sample business</button>
+  <button id="print" class="btn" type="button">print / pdf</button>
   <span id="error" class="hide"></span><span id="sampleNote" class="hint hide">Sample loaded: Highrung Window Cleaning (fictional) — checking, savings and Visa exports for July–September 2026.</span>
 </div>
 
-<div id="results" class="hide">
+<section id="results" class="hide">
   <div id="banner" class="hide"></div>
   <div id="status"></div>
   <div id="stmtNote" class="hide"></div>
   <ul id="warnings" class="hide"></ul>
-  <div class="tiles">
+  <div class="tiles fade">
     <div class="tile"><div class="k">Sales</div><div class="v" id="t_sales"></div><div class="s" id="t_sales_s"></div></div>
     <div class="tile"><div class="k">Business expenses</div><div class="v" id="t_exp"></div><div class="s" id="t_exp_s"></div></div>
     <div class="tile"><div class="k">Profit</div><div class="v" id="t_profit"></div><div class="s" id="t_profit_s"></div></div>
     <div class="tile"><div class="k">Set aside for tax</div><div class="v" id="t_aside"></div><div class="s" id="t_aside_s"></div></div>
   </div>
-  <div class="sec" id="needsSec"><h3>Needs a decision <span class="note">rows no rule matches — they stay out of the profit until you say what they are</span></h3>
-    <table id="needs"><thead><tr><th>Date</th><th>Account</th><th>Description</th><th class="n">Amount</th><th>It was…</th><th></th></tr></thead><tbody></tbody></table>
-    <div id="needsNone" class="hint">Nothing waiting. Every row has a home.</div></div>
-  <div class="sec"><h3>Profit &amp; loss <span class="note" id="pnlNote"></span></h3>
-    <table id="pnl"><thead></thead><tbody></tbody></table></div>
-  <div class="sec"><h3>Not profit, not expenses <span class="note">your own money moving around</span></h3><div id="notprofit"></div></div>
-  <div class="sec" id="probSec"><h3>Rows and rules it refused <span class="note">out loud, with the reason</span></h3>
-    <ul id="refused"></ul><ul id="ruleprob"></ul><ul id="accterr"></ul><div id="probNone" class="hint">Nothing refused.</div></div>
-  <div class="sec" id="stmtSec"><h3>Tie-out to your statements <span class="note">each account's closing balance, worked out from your file, against the statement</span> <button id="dlStmt" class="small sec2 hide">Download the statement check</button></h3>
-    <ul id="stmts"></ul>
-    <div class="hint" id="stmtHint">Rows this page refused (pending charges, balance-forward lines) aren't counted — they aren't transactions on your statement. For a credit card, enter the amount owed.</div></div>
-  <div class="sec"><h3>Proof <span class="note">every run re-adds the books before showing them</span></h3><div id="recon"></div></div>
-  <div class="sec"><h3>Every row, and where it went <span class="note" id="ledgerNote"></span> <button id="dl" class="small sec2">Download the categorized CSV</button></h3>
+  <div class="sec"><h3>sales vs expenses, month by month <span class="note">red = sales · stacked blocks = expenses by category · dashed = profit</span></h3>
+    <div class="bh fade"><div class="bh-grid" id="bhGrid"></div><div class="bh-labels" id="bhLabels"></div><div class="bh-legend" id="bhLegend"></div></div></div>
+  <div class="sec" id="needsSec"><h3>needs a decision <span class="note">rows no rule matches — they stay out of the profit until you say what they are</span></h3>
+    <div class="tbl"><table id="needs"><thead><tr><th>Date</th><th>Account</th><th>Description</th><th class="n">Amount</th><th>It was…</th><th></th></tr></thead><tbody></tbody></table>
+    <div id="needsNone" class="hint" style="padding:12px 14px;margin:0">Nothing waiting. Every row has a home.</div></div></div>
+  <div class="sec"><h3>profit &amp; loss <span class="note" id="pnlNote"></span></h3>
+    <div class="tbl"><table id="pnl"><thead></thead><tbody></tbody></table></div></div>
+  <div class="sec"><h3>not profit, not expenses <span class="note">your own money moving around</span></h3><div class="panel" id="notprofit"></div></div>
+  <div class="sec" id="probSec"><h3>rows and rules it refused <span class="note">out loud, with the reason</span></h3>
+    <div class="panel"><ul id="refused"></ul><ul id="ruleprob"></ul><ul id="accterr"></ul><div id="probNone" class="hint" style="margin:0">Nothing refused.</div></div></div>
+  <div class="sec" id="stmtSec"><h3>tie-out to your statements <span class="note">each account's closing balance, worked out from your file, against the statement</span> <button id="dlStmt" class="btn small hide">download the statement check</button></h3>
+    <div class="panel"><ul id="stmts"></ul>
+    <div class="hint" id="stmtHint">Rows this page refused (pending charges, balance-forward lines) aren't counted — they aren't transactions on your statement. For a credit card, enter the amount owed.</div></div></div>
+  <div class="sec"><h3>proof <span class="note">every run re-adds the books before showing them</span></h3><div class="panel"><div class="chips" id="auditChips"></div><div id="recon"></div></div></div>
+  <div class="sec"><h3>every row, and where it went <span class="note" id="ledgerNote"></span> <button id="dl" class="btn small">download the categorized CSV</button></h3>
     <div id="ledgerWrap"><table id="ledger"><thead><tr><th>Date</th><th>Account</th><th>Description</th><th class="n">Amount</th><th>Category</th></tr></thead><tbody></tbody></table></div></div>
-</div>
-<footer>Not tax advice. This page sorts your own bank records by your own rules and shows its arithmetic; your accountant decides what is deductible. Sample business is fictional. v1.1 — adds the statement tie-out.</footer>
-</div>
+</section>
+<footer>
+  <div>Not tax advice. This page sorts your own bank records by your own rules and shows its arithmetic; your accountant decides what is deductible. Sample business is fictional. v1.1 — adds the statement tie-out.</div>
+  <div>Made on <a href="https://www.youtube.com/@jonathangatz" target="_blank" rel="noopener">Build It With AI</a> · <a href="https://jonathangeorgegatz.github.io/tools/" target="_blank" rel="noopener">all the free tools</a></div>
+</footer>
+</main>
 <script>
 /* The Bookkeeping Tracker — final engine (v1.1: + statement check). Implements SPEC.md exactly. No network, no clock.
    (c) sample build for the Build It With AI giveaway. Fictional data only. */
@@ -374,20 +569,27 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;",
 const money = c => BK.fmt(c);
 const DEFAULT_ACCTS = [{ name: "Checking", kind: "bank" }, { name: "Savings", kind: "bank" }, { name: "Credit card", kind: "card" }];
 $("accts").innerHTML = DEFAULT_ACCTS.map((a, i) => `
-  <div class="box">
+  <div class="block acct"><span class="mk mk${i}" aria-hidden="true"></span>
     <label for="an${i}">Account name</label><input id="an${i}" type="text" value="${esc(a.name)}">
     <label for="ak${i}">Type</label><select id="ak${i}"><option value="bank"${a.kind === "bank" ? " selected" : ""}>Bank account</option><option value="card"${a.kind === "card" ? " selected" : ""}>Credit card</option></select>
-    <div class="chk" id="apw${i}"><input id="ap${i}" type="checkbox" checked><label for="ap${i}" style="margin:0">purchases show as positive numbers</label></div>
-    <label for="at${i}">Paste the export, or pick the file</label><textarea id="at${i}" spellcheck="false" placeholder="Date,Description,Amount"></textarea>
-    <input id="af${i}" type="file" accept=".csv,text/csv,text/plain" style="margin-top:6px;font-size:12.5px">
+    <div class="chk" id="apw${i}"><input id="ap${i}" type="checkbox" checked><label for="ap${i}">purchases show as positive numbers</label></div>
+    <label class="drop" id="ad${i}"><input id="af${i}" type="file" accept=".csv,text/csv,text/plain" aria-label="Choose the export for account ${i + 1}"><span class="dzi" aria-hidden="true">↓</span><span><strong>drop the CSV export</strong><small>or click to choose · Date, Description, Amount</small><span class="st" id="ads${i}"></span></span></label>
+    <details class="paste" id="apd${i}"><summary>or paste it</summary><label for="at${i}" style="margin-top:8px">Paste the export</label><textarea id="at${i}" spellcheck="false" placeholder="Date,Description,Amount"></textarea></details>
     <div class="bal"><div><label for="so${i}">Statement opening balance<span id="sow${i}"></span></label><input id="so${i}" type="text" placeholder="optional" inputmode="decimal"></div>
       <div><label for="sc${i}">Statement closing balance<span id="scw${i}"></span></label><input id="sc${i}" type="text" placeholder="optional" inputmode="decimal"></div></div>
   </div>`).join("");
+const dzState = (i, name) => { const t = $("at" + i).value; const n = t.trim() ? t.trim().split(/\r?\n/).length - 1 : 0;
+  $("ads" + i).textContent = t.trim() ? "✓ " + (name ? name + " · " : "") + n + " rows" : ""; $("ad" + i).classList.toggle("loaded", !!t.trim()); };
 for (let i = 0; i < 3; i++) {
   const sync = () => { const card = $("ak" + i).value === "card"; $("apw" + i).classList.toggle("hide", !card);
     $("sow" + i).textContent = $("scw" + i).textContent = card ? " (amount owed)" : ""; };
   $("ak" + i).addEventListener("change", sync); sync();
-  $("af" + i).addEventListener("change", e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { $("at" + i).value = t; if (!$("an" + i).value.trim() || DEFAULT_ACCTS.some(a => a.name === $("an" + i).value)) $("an" + i).value = f.name.replace(/\.[^.]+$/, ""); }); });
+  const readF = f => f.text().then(t => { $("at" + i).value = t; if (!$("an" + i).value.trim() || DEFAULT_ACCTS.some(a => a.name === $("an" + i).value)) $("an" + i).value = f.name.replace(/\.[^.]+$/, ""); dzState(i, f.name); });
+  $("af" + i).addEventListener("change", e => { const f = e.target.files[0]; if (!f) return; readF(f); });
+  ["dragenter", "dragover"].forEach(ev => $("ad" + i).addEventListener(ev, e => { e.preventDefault(); $("ad" + i).classList.add("over"); }));
+  ["dragleave", "drop"].forEach(ev => $("ad" + i).addEventListener(ev, e => { e.preventDefault(); $("ad" + i).classList.remove("over"); }));
+  $("ad" + i).addEventListener("drop", e => { const f = e.dataTransfer && e.dataTransfer.files[0]; if (f) readF(f); });
+  $("at" + i).addEventListener("input", () => dzState(i));
 }
 $("catlist").textContent = "Categories: " + BK.CATEGORIES.join(" · ");
 const intVal = id => { const v = Number($(id).value); return Number.isInteger(v) ? v : undefined; };
@@ -401,7 +603,7 @@ let LAST = null;
 function run() {
   $("error").classList.add("hide");
   const acc = accounts();
-  if (!acc.some(a => a.text.trim())) { $("error").textContent = "Paste or pick at least one export first — or load the sample business."; $("error").classList.remove("hide"); $("results").classList.add("hide"); return; }
+  if (!acc.some(a => a.text.trim())) { $("error").textContent = "Drop in (or paste) at least one export first — or press “Try the sample business”."; $("error").classList.remove("hide"); $("results").classList.add("hide"); return; }
   const R = BK.build(acc, { rules: $("rules").value, pairDays: intVal("pairDays"), mealsPct: intVal("mealsPct"), setAsidePct: intVal("setAside") });
   LAST = R; render(R);
 }
@@ -482,15 +684,38 @@ function render(R) {
   const tagOf = r => r.cls === "Needs a decision" ? "need" : r.pairId ? "pair" : r.cls === "Owner" ? "own" : "";
   $("ledger").querySelector("tbody").innerHTML = R.ledger.map(r => `<tr><td>${r.date}</td><td>${esc(r.account)}</td><td>${esc(r.description)}</td><td class="n${r.amountC < 0 ? " neg" : ""}">${money(r.amountC)}</td><td><span class="tag ${tagOf(r)}">${esc(r.category)}</span></td></tr>`).join("");
   $("ledgerNote").textContent = `${R.ledger.length} rows`;
+  // signature: geometric sales vs expense blocks
+  const BHC = Array.from({ length: 15 }, (_, k) => `var(--k${k})`);
+  const BHS = ["", "c", "t", "", "c", "t", "", "c", "t", "", "c", "t", "", "c", "t"];
+  const expL = R.pnl.slice(1);
+  const salesM = R.months.map((_, i) => R.pnl[0] ? Math.max(0, R.pnl[0].byMonth[i]) : 0);
+  const expMp = R.months.map((_, i) => expL.reduce((s, L) => s + Math.max(0, L.byMonth[i]), 0));
+  const top = Math.max(1, ...salesM, ...expMp);
+  const pct = v => (v / top * 100).toFixed(3) + "%";
+  $("bhGrid").innerHTML = R.months.map((m, i) => {
+    const prof = salesM[i] - expMp[i];
+    const stack = expL.map((L, k) => L.byMonth[i] > 0 ? `<i style="height:${pct(L.byMonth[i])};background:${BHC[k % BHC.length]}" title="${esc(L.category)} ${money(L.byMonth[i])}"></i>` : "").join("");
+    const extra = prof > 0 ? `<i class="profit" style="height:${pct(prof)}" title="Profit ${money(prof)}"></i>` : "";
+    return `<div class="bh-group"><div class="bh-cols"><div class="bh-col sales" style="height:100%"><i style="height:${pct(salesM[i])}" title="Sales ${money(salesM[i])}"></i></div><div class="bh-col" style="height:100%">${stack}${extra}</div></div></div>`;
+  }).join("");
+  $("bhLabels").innerHTML = R.months.map((m, i) => { const prof = (R.pnl[0] ? R.pnl[0].byMonth[i] : 0) - expM[i];
+    return `<div>${mn(m)}<small class="${prof < 0 ? "neg" : ""}">profit ${money(prof)}</small></div>`; }).join("");
+  $("bhLegend").innerHTML = `<span><s style="background:var(--red)"></s>Sales</span>` + expL.map((L, k) => `<span><s class="${BHS[k % BHS.length]}" style="background:${BHC[k % BHC.length]}"></s>${esc(L.category)}</span>`).join("") + `<span><s class="p"></s>Profit</span>`;
+  // self-audit chips (from the engine's own recon)
+  const chip = (ok, t) => `<span class="chip ${ok ? "ok" : "up"}">${ok ? "✓" : "✗"} ${t}</span>`;
+  $("auditChips").innerHTML = chip(R.recon.countsTie, "rows add up") + chip(R.recon.moneyTie, "money ties") + chip(R.recon.pairsZero, "pairs cancel") +
+    chip(R.recon.monthsTie, "months add up") + chip(R.recon.fileTotalsTie, "account totals tie") + (noneAll ? "" : chip(R.recon.statementsTie, "statements tie"));
   window.__done = true;
 }
-$("run").onclick = () => { window.__done = false; run(); };
+function jump() { if (window.innerWidth < 900 && !$("results").classList.contains("hide")) $("results").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); }
+$("run").onclick = () => { window.__done = false; run(); jump(); };
 $("loadSample").onclick = () => {
   const names = ["Business Checking ...4417", "Business Savings ...2290", "Business Visa ...0932"], kinds = ["bank", "bank", "card"];
   [SAMPLE.checking, SAMPLE.savings, SAMPLE.visa].forEach((t, i) => { $("an" + i).value = names[i]; $("ak" + i).value = kinds[i]; $("ap" + i).checked = true; $("at" + i).value = t; $("ak" + i).dispatchEvent(new Event("change")); });
   [SAMPLE.statements.checking, SAMPLE.statements.savings, SAMPLE.statements.visa].forEach((b, i) => { $("so" + i).value = b.open; $("sc" + i).value = b.close; });
   $("rules").value = SAMPLE.rules; $("sampleNote").classList.remove("hide"); $("pairDays").value = 3; $("mealsPct").value = 50; $("setAside").value = 25;
-  window.__done = false; run();
+  for (let i = 0; i < 3; i++) dzState(i, ["checking.csv", "savings.csv", "visa.csv"][i]);
+  window.__done = false; run(); jump();
 };
 $("dl").onclick = () => {
   if (!LAST) return;
@@ -513,5 +738,7 @@ $("dlStmt").onclick = () => {
 ["pairDays", "mealsPct", "setAside"].forEach(id => $(id).addEventListener("change", () => { if (LAST) run(); }));
 for (let i = 0; i < 3; i++) $("ap" + i).addEventListener("change", () => { if (LAST) run(); });
 for (let i = 0; i < 3; i++) ["so", "sc"].forEach(k => $(k + i).addEventListener("change", () => { if (LAST) run(); }));
+$("print").onclick = () => window.print();
+$("theme").onclick = () => { const d = document.documentElement; d.dataset.theme = (d.dataset.theme === "dark" || (!d.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches)) ? "light" : "dark"; };
 window.__loaded = true;
 </script></body></html>
